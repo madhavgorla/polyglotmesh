@@ -33,7 +33,8 @@ import {
   Search,
   History,
   Lightbulb,
-  ArrowRight
+  ArrowRight,
+  Activity
 } from 'lucide-react';
 import {
   ALGORITHM_PROBLEMS,
@@ -71,6 +72,7 @@ import {
   SessionTelemetryEntry
 } from './ExecutionMetricsTracker';
 import { CodeExecutionHistoryPanel } from './CodeExecutionHistoryPanel';
+import { PerformanceMonitorOverlay } from './PerformanceMonitorOverlay';
 import { configureLeetCodeMonaco } from './monacoLeetCodeSetup';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import {
@@ -291,6 +293,8 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   const [judgeResult, setJudgeResult] = useState<JudgeVerdictResponse | null>(null);
   const [latestTelemetry, setLatestTelemetry] = useState<ExecutionTelemetry | null>(null);
   const [sessionTelemetry, setSessionTelemetry] = useState<SessionTelemetryEntry[]>([]);
+  const [perfOverlayOpen, setPerfOverlayOpen] = useState<boolean>(false);
+  const [perfOverlayMinimized, setPerfOverlayMinimized] = useState<boolean>(false);
 
   // Syntax & Live Debugger State
   const [syntaxErrors, setSyntaxErrors] = useState<
@@ -466,6 +470,8 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   useEffect(() => {
     setLatestTelemetry(null);
     setSessionTelemetry([]);
+    setPerfOverlayOpen(false);
+    setPerfOverlayMinimized(false);
     setExecutionHistory(loadSuccessfulRunHistory(problem.id));
     setUndoRevertSnapshot(null);
     setRevertedEntryId(null);
@@ -557,6 +563,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         setLeftTab('visualiser');
         setVisualiserMode('trace');
         setIsDebugging(true);
+        setPerfOverlayOpen(true);
         setIsPlayingDebug(false);
         setDebugRuntimeError(null);
         setDebugSyntaxError(null);
@@ -808,6 +815,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
     async (isSubmit: boolean) => {
       if (isRunning) return;
       setIsRunning(true);
+      setPerfOverlayOpen(true);
       setConsoleCollapsed(false);
       setBottomTab('result');
       setActiveResultCaseIdx(0);
@@ -943,6 +951,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           if (firstFail >= 0) setActiveResultCaseIdx(firstFail);
         }
       } catch (err: any) {
+        setLatestTelemetry(null);
         setJudgeResult({
           verdict: 'Runtime Error',
           passedCount: 0,
@@ -2223,6 +2232,29 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
 
                     <button
                       type="button"
+                      onClick={() => {
+                        setPerfOverlayOpen((open) => !open);
+                        setPerfOverlayMinimized(false);
+                      }}
+                      aria-expanded={perfOverlayOpen}
+                      aria-label="Toggle Performance Monitor Overlay"
+                      title="Performance Monitor Overlay (execution time & memory)"
+                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                        perfOverlayOpen
+                          ? 'text-emerald-400 bg-emerald-500/15'
+                          : 'text-neutral-400 hover:text-white hover:bg-[#333336]'
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      {latestTelemetry && (
+                        <span className="hidden md:inline font-mono text-[10px] tabular-nums">
+                          {latestTelemetry.executionTimeMs}ms
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setHistoryPanelOpen((open) => !open)}
                       aria-expanded={historyPanelOpen}
                       aria-label="Toggle Code Execution History"
@@ -2422,7 +2454,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex-1 min-h-0 bg-[#262626]">
+                <div className="relative flex-1 min-h-0 bg-[#262626]">
                   <Editor
                     height="100%"
                     language={lang}
@@ -2458,6 +2490,26 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                       quickSuggestions: editorPrefs.autocomplete,
                       suggestOnTriggerCharacters: editorPrefs.autocomplete,
                       padding: { top: 12, bottom: 12 }
+                    }}
+                  />
+
+                  <PerformanceMonitorOverlay
+                    isOpen={perfOverlayOpen}
+                    isMinimized={perfOverlayMinimized}
+                    isRunning={isRunning}
+                    isDebugging={isDebugging}
+                    language={lang}
+                    telemetry={latestTelemetry}
+                    verdict={sessionTelemetry[0]?.verdict ?? judgeResult?.verdict ?? null}
+                    passedCount={sessionTelemetry[0]?.passedCount}
+                    totalCount={sessionTelemetry[0]?.totalCount}
+                    errorMessage={judgeResult?.errorMessage ?? debugRuntimeError?.message ?? null}
+                    history={sessionTelemetry}
+                    onToggleMinimize={() => setPerfOverlayMinimized((m) => !m)}
+                    onClose={() => setPerfOverlayOpen(false)}
+                    onInspectFullReport={() => {
+                      setBottomTab('result');
+                      setConsoleCollapsed(false);
                     }}
                   />
                 </div>
@@ -2508,10 +2560,10 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setBottomTab('result');
-                            setConsoleCollapsed(false);
+                            setPerfOverlayOpen(true);
+                            setPerfOverlayMinimized(false);
                           }}
-                          title="Inspect live execution time & memory tracker"
+                          title="Open live performance monitor overlay"
                           className="hidden xl:inline-flex items-center gap-1.5 font-mono text-[11px] text-neutral-400 hover:text-emerald-400 transition-colors tabular-nums whitespace-nowrap"
                         >
                           <span>{latestTelemetry.executionTimeMs} ms</span>

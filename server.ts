@@ -3809,6 +3809,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'UP',
     platform: 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, OpenJDK 17, GCC C11, G++ C++17)',
+    graalvmBackendConfigured: Boolean(GRAALVM_BACKEND_URL),
     supportedLanguages: ['javascript', 'typescript', 'python', 'java', 'c', 'cpp', 'ruby'],
     runtimes: RUNTIME_AVAILABILITY,
     uptimeSeconds: Math.floor(process.uptime()),
