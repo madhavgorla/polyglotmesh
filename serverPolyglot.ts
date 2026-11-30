@@ -4,6 +4,11 @@ import os from 'os';
 import path from 'path';
 import * as esbuild from 'esbuild';
 import * as acorn from 'acorn';
+import {
+  checkJavaFallbackSyntax,
+  executeJavaFallbackScript,
+  judgeJavaFallback
+} from './serverJavaFallback';
 
 export type PolyglotLang = 'python' | 'javascript' | 'typescript' | 'java' | 'c' | 'cpp';
 
@@ -16,9 +21,11 @@ export function checkCommandAvailable(cmd: string): boolean {
   }
 }
 
+export const HAS_NATIVE_JAVA = checkCommandAvailable('javac') && checkCommandAvailable('java');
+
 export const EXTRA_RUNTIMES = {
   typescript: true,
-  java: checkCommandAvailable('javac') && checkCommandAvailable('java'),
+  java: true,
   c: checkCommandAvailable('gcc'),
   cpp: checkCommandAvailable('g++')
 };
@@ -423,7 +430,7 @@ export async function checkPolyglotSyntax(
   }
 
   if (lang === 'java') {
-    if (!EXTRA_RUNTIMES.java) return { valid: true, errors: [] };
+    if (!HAS_NATIVE_JAVA) return checkJavaFallbackSyntax(code);
     return withTempDir(async (dir) => {
       fs.writeFileSync(
         path.join(dir, 'ListNode.java'),
@@ -573,8 +580,8 @@ export async function executeStandaloneNativeScript(
     });
   }
 
-  if (!EXTRA_RUNTIMES.java) {
-    return { success: false, output: '', error: 'Java JDK (javac/java) is unavailable in this environment.', engine: 'OpenJDK 17' };
+  if (!HAS_NATIVE_JAVA) {
+    return executeJavaFallbackScript(code, timeoutMs);
   }
   return withTempDir(async (dir) => {
     const classMatch = code.match(/\b(?:public\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/);
@@ -1661,17 +1668,17 @@ ${caseBlocks}
   }
 
   // ===== JAVA JUDGE =====
-  if (!EXTRA_RUNTIMES.java) {
-    return {
-      verdict: 'Runtime Error',
-      passedCount: 0,
-      totalCount: safeCases.length,
-      runtimeMs: 0,
-      complexity,
-      cases: [],
-      errorLine: 1,
-      errorMessage: 'Java JDK (javac/java) is unavailable in this environment.'
-    };
+  if (!HAS_NATIVE_JAVA) {
+    return judgeJavaFallback({
+      code,
+      methodName,
+      params,
+      unorderedReturn,
+      dataStructureKind,
+      expectedPrintSubstring,
+      testCases: safeCases,
+      timeoutMs
+    });
   }
 
   return withTempDir(async (dir) => {

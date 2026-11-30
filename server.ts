@@ -9,6 +9,7 @@ import fs from 'fs';
 import * as acorn from 'acorn';
 import {
   EXTRA_RUNTIMES,
+  HAS_NATIVE_JAVA,
   ExecutionTelemetryPayload,
   auditExtraLanguageSecurity,
   buildTelemetrySnapshot,
@@ -798,7 +799,9 @@ app.post('/api/debug', async (req: Request, res: Response) => {
   if (normalizedLang === 'java' || normalizedLang === 'c' || normalizedLang === 'cpp') {
     const engineName =
       normalizedLang === 'java'
-        ? 'OpenJDK 17 JVM'
+        ? HAS_NATIVE_JAVA
+          ? 'OpenJDK 17 JVM'
+          : 'Java Sandbox Runtime (GraalVM Compatible)'
         : normalizedLang === 'cpp'
         ? 'G++ C++17 Native Binary'
         : 'GCC C11 Native Binary';
@@ -2297,31 +2300,44 @@ app.post('/api/judge', async (req: Request, res: Response) => {
   const judgeExecId = 'judge-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
 
   if (normalizedLang === 'java' || normalizedLang === 'c' || normalizedLang === 'cpp') {
-    const result = await judgeCompiledLanguage({
-      language: normalizedLang,
-      code,
-      methodName,
-      params,
-      returnType,
-      unorderedReturn: Boolean(unorderedReturn),
-      dataStructureKind,
-      expectedPrintSubstring,
-      testCases: safeCases,
-      timeoutMs: deadline
-    });
-    recordHistory(
-      judgeExecId,
-      normalizedLang,
-      code,
-      `${result.verdict} (${result.passedCount}/${result.totalCount} cases)`,
-      result.errorMessage || null,
-      result.telemetry?.executionTimeMs ?? result.runtimeMs ?? 1,
-      result.verdict === 'Accepted',
-      result.telemetry?.engine || normalizedLang.toUpperCase(),
-      result.telemetry?.peakMemoryKb ?? result.peakMemoryKb,
-      result.telemetry?.memoryUsedMb ?? result.memoryUsedMb
-    );
-    return res.json(result);
+    try {
+      const result = await judgeCompiledLanguage({
+        language: normalizedLang,
+        code,
+        methodName,
+        params,
+        returnType,
+        unorderedReturn: Boolean(unorderedReturn),
+        dataStructureKind,
+        expectedPrintSubstring,
+        testCases: safeCases,
+        timeoutMs: deadline
+      });
+      recordHistory(
+        judgeExecId,
+        normalizedLang,
+        code,
+        `${result.verdict} (${result.passedCount}/${result.totalCount} cases)`,
+        result.errorMessage || null,
+        result.telemetry?.executionTimeMs ?? result.runtimeMs ?? 1,
+        result.verdict === 'Accepted',
+        result.telemetry?.engine || normalizedLang.toUpperCase(),
+        result.telemetry?.peakMemoryKb ?? result.peakMemoryKb,
+        result.telemetry?.memoryUsedMb ?? result.memoryUsedMb
+      );
+      return res.json(result);
+    } catch (err: any) {
+      const elapsed = Math.max(1, Date.now() - startTime);
+      return res.json({
+        verdict: 'Runtime Error',
+        passedCount: 0,
+        totalCount: safeCases.length,
+        runtimeMs: elapsed,
+        cases: [],
+        errorLine: 1,
+        errorMessage: err?.message || `Internal ${normalizedLang.toUpperCase()} judge error`
+      });
+    }
   }
 
   let jsExecutionSource = code;
@@ -3808,7 +3824,9 @@ app.get('/api/metrics', (_req: Request, res: Response) => {
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'UP',
-    platform: 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, OpenJDK 17, GCC C11, G++ C++17)',
+    platform: HAS_NATIVE_JAVA
+      ? 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, OpenJDK 17, GCC C11, G++ C++17)'
+      : 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, Java Sandbox, GCC C11, G++ C++17)',
     graalvmBackendConfigured: Boolean(GRAALVM_BACKEND_URL),
     supportedLanguages: ['javascript', 'typescript', 'python', 'java', 'c', 'cpp', 'ruby'],
     runtimes: RUNTIME_AVAILABILITY,

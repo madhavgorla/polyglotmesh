@@ -2158,13 +2158,13 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                           TypeScript
                         </option>
                         <option value="java" className="bg-[#262626] text-neutral-100">
-                          {runtimeAvailability.java === false ? 'Java (Unavailable)' : 'Java'}
+                          Java
                         </option>
                         <option value="c" className="bg-[#262626] text-neutral-100">
-                          {runtimeAvailability.c === false ? 'C (Unavailable)' : 'C'}
+                          C
                         </option>
                         <option value="cpp" className="bg-[#262626] text-neutral-100">
-                          {runtimeAvailability.cpp === false ? 'C++ (Unavailable)' : 'C++'}
+                          C++
                         </option>
                       </select>
                       <ChevronDown className="w-3.5 h-3.5 text-neutral-400 pointer-events-none absolute right-1.5" />
@@ -2415,7 +2415,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                 {runtimeAvailability[lang] === false && (
                   <div className="px-4 py-1.5 border-b border-amber-800/50 bg-amber-950/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200">
                     <span>
-                      {LANGUAGE_LABELS[lang]} runtime is not installed in this container. Switch to Python 3, JavaScript, TypeScript, C, or C++ to run code.
+                      {LANGUAGE_LABELS[lang]} runtime is currently unavailable in this environment. Switch to an available language to execute code.
                     </span>
                     <button
                       type="button"
