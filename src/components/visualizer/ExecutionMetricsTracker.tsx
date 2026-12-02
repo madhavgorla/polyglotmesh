@@ -137,19 +137,17 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
   const maxSparkMb = Math.max(...sparkEntries.map((e) => e.telemetry.memoryUsedMb), 0.1);
 
   return (
-    <div className="rounded-md border border-neutral-800 bg-[#0d0d11] overflow-hidden">
+    <div className="rounded-lg border border-neutral-800/80 bg-[#0e0e13] overflow-hidden">
       {/* Tracker Top Header */}
-      <div className="px-3 py-2 border-b border-neutral-800/80 bg-[#101015] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div className="px-3.5 py-2 border-b border-neutral-800/80 bg-[#121217] flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="font-sans font-semibold text-neutral-200 whitespace-nowrap">
-            Execution &amp; Memory Telemetry
+            Performance &amp; Complexity
           </span>
-          <span className="text-neutral-700">·</span>
+          <span className="text-neutral-600" aria-hidden="true">·</span>
           <span className="font-mono text-neutral-400 truncate">
-            {active.backendSource === 'graalvm-backend'
-              ? 'GraalVM WebFlux Backend'
-              : 'Polyglot Sandbox'}
+            {active.engine}
           </span>
         </div>
 
@@ -163,9 +161,9 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
             <button
               type="button"
               onClick={() => setHistoryOpen((open) => !open)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-800 bg-neutral-900 hover:bg-neutral-800 text-[11px] font-sans font-medium text-neutral-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-800 bg-[#17171d] hover:bg-neutral-800 text-[11px] font-sans font-medium text-neutral-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              <span>Run History ({history.length})</span>
+              <span>Runs ({history.length})</span>
               {historyOpen ? (
                 <ChevronUp className="w-3 h-3" />
               ) : (
@@ -177,23 +175,13 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
       </div>
 
       {/* 4-Column Flat Hairline Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-neutral-800/80">
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-neutral-800/80">
         {/* 1. Execution Time */}
-        <div className="p-2.5 space-y-1.5">
+        <div className="px-3.5 py-2.5 space-y-1">
           <div className="flex items-center justify-between text-[11px] text-neutral-400 font-sans">
             <span className="inline-flex items-center gap-1">
               <Clock className="w-3 h-3 text-neutral-500" />
-              <span>Execution Time</span>
-            </span>
-            {active.compileTimeMs !== undefined && active.compileTimeMs > 0 && (
-              <span className="font-mono text-[10px] text-neutral-500 tabular-nums">
-                Compile {active.compileTimeMs} ms
-              </span>
-            )}
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-base font-semibold font-mono text-neutral-100 tabular-nums">
-              {active.executionTimeMs} <span className="text-xs font-normal text-neutral-400">ms</span>
+              <span>Runtime</span>
             </span>
             {timeDelta && (
               <span
@@ -205,45 +193,29 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
                     : 'text-neutral-500'
                 }`}
               >
-                {timeDelta}
+                {timeDelta.replace(' vs prev', '')}
               </span>
             )}
           </div>
-          <div className="space-y-1">
-            <div className="h-1 w-full rounded-full bg-neutral-900 overflow-hidden">
-              <div
-                style={{ width: `${timePct}%` }}
-                className={`h-full transition-all duration-200 ${
-                  timePct > 80
-                    ? 'bg-rose-400'
-                    : timePct > 50
-                    ? 'bg-amber-400'
-                    : 'bg-emerald-400'
-                }`}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[10px] font-mono text-neutral-500 tabular-nums">
-              <span>{timePct}% of budget</span>
-              <span>{active.timeoutLimitMs} ms max</span>
-            </div>
+          <div className="text-sm font-semibold font-mono text-neutral-100 tabular-nums">
+            {active.executionTimeMs} <span className="text-xs font-normal text-neutral-400">ms</span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-neutral-800/80 overflow-hidden">
+            <div
+              style={{ width: `${timePct}%` }}
+              className={`h-full transition-all duration-200 ${
+                timePct > 80 ? 'bg-rose-400' : timePct > 50 ? 'bg-amber-400' : 'bg-emerald-400'
+              }`}
+            />
           </div>
         </div>
 
         {/* 2. Peak Memory */}
-        <div className="p-2.5 space-y-1.5">
+        <div className="px-3.5 py-2.5 space-y-1">
           <div className="flex items-center justify-between text-[11px] text-neutral-400 font-sans">
             <span className="inline-flex items-center gap-1">
               <HardDrive className="w-3 h-3 text-neutral-500" />
-              <span>Peak Memory</span>
-            </span>
-            <span className="font-mono text-[10px] text-neutral-500 tabular-nums">
-              {active.peakMemoryKb.toLocaleString()} KB
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-base font-semibold font-mono text-neutral-100 tabular-nums">
-              {active.memoryUsedMb.toFixed(2)}{' '}
-              <span className="text-xs font-normal text-neutral-400">MB</span>
+              <span>Memory</span>
             </span>
             {memDelta && (
               <span
@@ -255,39 +227,30 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
                     : 'text-neutral-500'
                 }`}
               >
-                {memDelta}
+                {memDelta.replace(' vs prev', '')}
               </span>
             )}
           </div>
-          <div className="space-y-1">
-            <div className="h-1 w-full rounded-full bg-neutral-900 overflow-hidden">
-              <div
-                style={{ width: `${memPct}%` }}
-                className={`h-full transition-all duration-200 ${
-                  memPct > 80
-                    ? 'bg-rose-400'
-                    : memPct > 50
-                    ? 'bg-amber-400'
-                    : 'bg-sky-400'
-                }`}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[10px] font-mono text-neutral-500 tabular-nums">
-              <span>{memPct}% of ceiling</span>
-              <span>{active.memoryLimitMb} MB cap</span>
-            </div>
+          <div className="text-sm font-semibold font-mono text-neutral-100 tabular-nums">
+            {active.memoryUsedMb.toFixed(2)}{' '}
+            <span className="text-xs font-normal text-neutral-400">MB</span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-neutral-800/80 overflow-hidden">
+            <div
+              style={{ width: `${memPct}%` }}
+              className={`h-full transition-all duration-200 ${
+                memPct > 80 ? 'bg-rose-400' : memPct > 50 ? 'bg-amber-400' : 'bg-sky-400'
+              }`}
+            />
           </div>
         </div>
 
         {/* 3. Complexity Profile */}
         <div
-          className="p-2.5 space-y-1.5"
+          className="px-3.5 py-2.5 space-y-1"
           title={complexity?.notes?.length ? complexity.notes.join(' · ') : undefined}
         >
-          <div className="flex items-center justify-between text-[11px] text-neutral-400 font-sans">
-            <span>Static Complexity</span>
-            <span className="font-mono text-[10px] text-neutral-500">AST</span>
-          </div>
+          <div className="text-[11px] text-neutral-400 font-sans">Complexity</div>
           <div className="text-sm font-semibold font-mono text-neutral-100 tabular-nums truncate">
             {complexity ? `${complexity.time}` : 'Direct'}
             <span className="text-neutral-600 mx-1.5">·</span>
@@ -296,25 +259,21 @@ export const ExecutionMetricsTracker: React.FC<ExecutionMetricsTrackerProps> = (
             </span>
           </div>
           <div className="text-[10px] font-sans text-neutral-500 truncate">
-            {complexity?.notes?.[0] || 'Time & auxiliary space profile'}
+            {complexity?.notes?.[0] || 'Time & space profile'}
           </div>
         </div>
 
-        {/* 4. Execution Engine */}
-        <div className="p-2.5 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-neutral-400 font-sans">
-            <span className="inline-flex items-center gap-1">
-              <Cpu className="w-3 h-3 text-neutral-500" />
-              <span>Runtime Engine</span>
-            </span>
+        {/* 4. Execution Context */}
+        <div className="px-3.5 py-2.5 space-y-1">
+          <div className="inline-flex items-center gap-1 text-[11px] text-neutral-400 font-sans">
+            <Cpu className="w-3 h-3 text-neutral-500" />
+            <span>Environment</span>
           </div>
           <div className="text-xs font-medium font-mono text-neutral-200 leading-snug truncate" title={active.engine}>
-            {active.engine}
+            {active.backendSource === 'graalvm-backend' ? 'GraalVM WebFlux' : 'Isolated Sandbox'}
           </div>
-          <div className="text-[10px] font-sans text-neutral-500 truncate">
-            {active.backendSource === 'graalvm-backend'
-              ? 'Isolated GraalVM Polyglot context'
-              : 'Container isolated execution'}
+          <div className="text-[10px] font-mono text-neutral-500 tabular-nums truncate">
+            {active.peakMemoryKb.toLocaleString()} KB peak
           </div>
         </div>
       </div>

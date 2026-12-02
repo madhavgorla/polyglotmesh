@@ -357,21 +357,21 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
         {/* Middle: Difficulty Breakdown Bars */}
         <div className="lg:col-span-4 p-5 flex flex-col justify-center gap-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+            <span className="text-xs font-medium text-neutral-400">
               By Difficulty
             </span>
             {selectedDifficulty !== 'all' && onFilterDifficulty && (
               <button
                 type="button"
                 onClick={() => onFilterDifficulty('all')}
-                className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
               >
                 Show all
               </button>
             )}
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {difficultyStats.map((stat) => {
               const isSelected = selectedDifficulty === stat.key;
               return (
@@ -380,19 +380,15 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
                   type="button"
                   onClick={() => handleDifficultyToggle(stat.key)}
                   disabled={!onFilterDifficulty}
-                  className={`w-full text-left rounded-lg px-3 py-2 border transition-colors ${
+                  className={`w-full text-left rounded-md px-2.5 py-2 transition-colors ${
                     isSelected
-                      ? 'bg-neutral-800/80 border-neutral-600'
-                      : 'bg-[#111114] border-neutral-800/80 hover:border-neutral-700'
+                      ? 'bg-neutral-800/80'
+                      : 'hover:bg-white/[0.03]'
                   }`}
                   aria-pressed={isSelected}
                 >
                   <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="flex items-center gap-2 font-medium text-neutral-100">
-                      <span
-                        className={`w-2 h-2 rounded-xs ${stat.barClass}`}
-                        aria-hidden="true"
-                      />
+                    <span className="font-medium text-neutral-200">
                       {stat.label}
                     </span>
                     <span className="font-mono tabular-nums text-neutral-300">

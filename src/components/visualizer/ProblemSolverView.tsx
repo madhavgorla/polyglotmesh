@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -28,8 +27,6 @@ import {
   CheckSquare,
   TerminalSquare,
   AlignLeft,
-  Braces,
-  Lock,
   Search,
   History,
   Lightbulb,
@@ -275,9 +272,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   const [executionHistory, setExecutionHistory] = useState<SuccessfulRunSnapshot[]>(() =>
     loadSuccessfulRunHistory(problem.id)
   );
-  const [historyPanelOpen, setHistoryPanelOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1200 : true
-  );
+  const [historyPanelOpen, setHistoryPanelOpen] = useState<boolean>(false);
   const [undoRevertSnapshot, setUndoRevertSnapshot] = useState<{
     code: string;
     language: SolverLanguage;
@@ -294,7 +289,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   const [latestTelemetry, setLatestTelemetry] = useState<ExecutionTelemetry | null>(null);
   const [sessionTelemetry, setSessionTelemetry] = useState<SessionTelemetryEntry[]>([]);
   const [perfOverlayOpen, setPerfOverlayOpen] = useState<boolean>(false);
-  const [perfOverlayMinimized, setPerfOverlayMinimized] = useState<boolean>(false);
+  const [perfOverlayMinimized, setPerfOverlayMinimized] = useState<boolean>(true);
 
   // Syntax & Live Debugger State
   const [syntaxErrors, setSyntaxErrors] = useState<
@@ -1407,10 +1402,10 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         </div>
       )}
 
-      {/* LeetCode-style Top Workspace Header */}
-      <header className="h-12 px-3 sm:px-4 border-b border-neutral-800 bg-[#0d0d10] flex items-center justify-between gap-3 shrink-0">
-        {/* Left Zone: Brand + Problem List & Prev/Next/Shuffle */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      {/* Clean Top Workspace Header */}
+      <header className="h-12 px-3 sm:px-4 border-b border-neutral-800/80 bg-[#0d0d11] flex items-center justify-between gap-3 shrink-0">
+        {/* Left Zone: Brand + Problem Switcher + Search */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onGoHome}
@@ -1421,15 +1416,15 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
 
           <span className="text-neutral-700 hidden sm:inline">/</span>
 
-          <div className="flex items-center rounded-md border border-neutral-800 bg-[#131317] p-0.5 shrink-0">
+          <div className="flex items-center rounded-md border border-neutral-800/80 bg-[#121217] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium text-neutral-200 hover:bg-neutral-800 transition-colors whitespace-nowrap"
-              title="Open problem list drawer"
+              title="Open problem list"
             >
               <List className="w-3.5 h-3.5 text-neutral-400" />
-              <span className="hidden sm:inline">Problem List</span>
+              <span className="hidden sm:inline">Problems</span>
             </button>
             <button
               type="button"
@@ -1460,28 +1455,19 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
               onClick={goRandomProblem}
               disabled={!onSelectProblem}
               aria-label="Random problem"
-              title="Pick random problem"
+              title="Random problem"
               className="p-1 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 disabled:opacity-30 transition-colors"
             >
               <Shuffle className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onBackToProblems}
-            className="hidden lg:inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>All Problems</span>
-          </button>
-
           {onOpenCommandPalette && (
             <button
               type="button"
               onClick={onOpenCommandPalette}
               title="Quick jump (Ctrl/Cmd + K)"
-              className="hidden xl:inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-neutral-800 bg-[#131317] text-[11px] font-mono text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors whitespace-nowrap shrink-0"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-neutral-800/80 bg-[#121217] text-[11px] font-mono text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors whitespace-nowrap shrink-0"
             >
               <Search className="w-3 h-3" />
               <span>⌘K</span>
@@ -1489,27 +1475,28 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           )}
         </div>
 
-        {/* Center Zone: Run / Submit / Visualise / Mark Solved */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleVisualiseCode(false)}
-            disabled={isDebugging}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
-              leftTab === 'visualiser'
-                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                : 'bg-amber-950/30 border-amber-700/50 text-amber-300 hover:bg-amber-900/40'
-            } disabled:opacity-50`}
-          >
-            {isDebugging ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden md:inline">Visualise</span>
-          </button>
-
-          <div className="inline-flex items-center rounded-md border border-neutral-800 bg-[#141418] p-0.5">
+        {/* Center Zone: Unified Debug / Run / Submit Action Bar + Solved */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex items-center rounded-md border border-neutral-800 bg-[#121217] p-0.5">
+            <button
+              type="button"
+              onClick={() => handleVisualiseCode(false)}
+              disabled={isDebugging}
+              title="Step-debug & visualise execution"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
+                leftTab === 'visualiser'
+                  ? 'bg-amber-500/15 text-amber-300'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
+              } disabled:opacity-50`}
+            >
+              {isDebugging ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+              ) : (
+                <Eye className="w-3.5 h-3.5 text-amber-400" />
+              )}
+              <span className="hidden md:inline">Visualise</span>
+            </button>
+            <div className="w-px h-4 bg-neutral-800" />
             <button
               type="button"
               onClick={() => executeJudge(false)}
@@ -1547,13 +1534,13 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             aria-pressed={effectiveSolved}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
               effectiveSolved
-                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/25'
-                : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-200'
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
+                : 'bg-[#121217] hover:bg-neutral-800 border-neutral-800 text-neutral-300'
             }`}
           >
             <CheckCircle2
               className={`w-3.5 h-3.5 ${
-                effectiveSolved ? 'text-emerald-400' : 'text-neutral-400'
+                effectiveSolved ? 'text-emerald-400' : 'text-neutral-500'
               }`}
             />
             <span className="hidden sm:inline">
@@ -1576,7 +1563,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-mono tabular-nums transition-colors ${
                 timerRunning
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                  : 'border-neutral-800 bg-[#131317] text-neutral-400 hover:text-neutral-200'
+                  : 'border-neutral-800/80 bg-[#121217] text-neutral-400 hover:text-neutral-200'
               }`}
             >
               {timerRunning ? (
@@ -1607,7 +1594,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
       {/* Main Split Workspace */}
       <div
         ref={workspaceRef}
-        className="flex-1 min-h-0 flex flex-col lg:flex-row p-2 gap-2 lg:gap-0 overflow-y-auto lg:overflow-hidden"
+        className="flex-1 min-h-0 flex flex-col lg:flex-row p-2 gap-2 lg:gap-0 overflow-y-auto lg:overflow-hidden bg-[#0a0a0d]"
       >
         {/* Left Pane: DESCRIPTION / NOTES / VISUALISER */}
         {!editorMaximized && (
@@ -1781,41 +1768,40 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                     <div className="text-xs font-semibold text-neutral-300">
                       Conceptual Hints
                     </div>
-                    {conceptualHints.map((hint, idx) => {
-                      const isOpen = openHints[idx];
-                      return (
-                        <div
-                          key={idx}
-                          className="rounded-lg border border-neutral-800 bg-[#09090b] overflow-hidden"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenHints((prev) =>
-                                idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]]
-                              )
-                            }
-                            aria-expanded={isOpen}
-                            className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-neutral-300 hover:text-white transition-colors"
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                              <span>Hint {idx + 1}</span>
-                            </span>
-                            {isOpen ? (
-                              <ChevronUp className="w-3.5 h-3.5 text-neutral-500" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
+                    <div className="divide-y divide-neutral-800/70 border-y border-neutral-800/70">
+                      {conceptualHints.map((hint, idx) => {
+                        const isOpen = openHints[idx];
+                        return (
+                          <div key={idx}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenHints((prev) =>
+                                  idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]]
+                                )
+                              }
+                              aria-expanded={isOpen}
+                              className="w-full py-2.5 flex items-center justify-between text-xs font-medium text-neutral-300 hover:text-white transition-colors"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                <span>Hint {idx + 1}</span>
+                              </span>
+                              {isOpen ? (
+                                <ChevronUp className="w-3.5 h-3.5 text-neutral-500" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5 text-neutral-500" />
+                              )}
+                            </button>
+                            {isOpen && (
+                              <div className="pb-3 text-xs text-neutral-300 leading-relaxed">
+                                {hint}
+                              </div>
                             )}
-                          </button>
-                          {isOpen && (
-                            <div className="px-3.5 pb-3 pt-1 text-xs text-neutral-300 leading-relaxed border-t border-neutral-800/60">
-                              {hint}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2092,16 +2078,260 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           <div
             className={`${
               editorCollapsed ? 'shrink-0' : 'flex-1 min-h-[240px]'
-            } rounded-lg border border-[#3a3a3c] bg-[#262626] flex flex-col overflow-hidden relative`}
+            } rounded-lg border border-neutral-800/80 bg-[#0c0c0f] flex flex-col overflow-hidden relative`}
           >
-            {/* Top LeetCode Panel Title Header: </> Code  [Maximize] [^] */}
-            <div className="h-9 px-3.5 bg-[#333333] border-b border-[#3e3e42] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-neutral-100">
-                <Code2 className="w-4 h-4 text-[#2cbb5d]" />
-                <span>Code</span>
+            {/* Unified Single-Row Editor Header */}
+            <div className="h-10 px-3.5 bg-[#111116] border-b border-neutral-800/80 flex items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-neutral-200 whitespace-nowrap">
+                  <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden sm:inline">Code</span>
+                </div>
+
+                <span className="text-neutral-700" aria-hidden="true">·</span>
+
+                <div className="relative inline-flex items-center">
+                  <select
+                    aria-label="Editor Language"
+                    value={lang}
+                    onChange={(e) =>
+                      setLang(e.target.value as SolverLanguage)
+                    }
+                    className="appearance-none bg-[#17171d] hover:bg-neutral-800 border border-neutral-800 rounded-md pl-2.5 pr-6 py-1 text-xs font-medium text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer transition-colors"
+                  >
+                    <option value="python" className="bg-[#141418] text-neutral-100">
+                      Python 3
+                    </option>
+                    <option value="javascript" className="bg-[#141418] text-neutral-100">
+                      JavaScript
+                    </option>
+                    <option value="typescript" className="bg-[#141418] text-neutral-100">
+                      TypeScript
+                    </option>
+                    <option value="java" className="bg-[#141418] text-neutral-100">
+                      Java
+                    </option>
+                    <option value="c" className="bg-[#141418] text-neutral-100">
+                      C
+                    </option>
+                    <option value="cpp" className="bg-[#141418] text-neutral-100">
+                      C++
+                    </option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 pointer-events-none absolute right-1.5" />
+                </div>
+
+                {(() => {
+                  const liveErr = debugSyntaxError || syntaxErrors[0] || null;
+                  if (liveErr) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => jumpToLine(liveErr.line)}
+                        className="hidden sm:inline text-[11px] text-rose-400 hover:text-rose-300 font-mono font-semibold whitespace-nowrap truncate"
+                      >
+                        SyntaxError · L{liveErr.line}
+                      </button>
+                    );
+                  }
+                  if (debugRuntimeError) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => jumpToLine(debugRuntimeError.line)}
+                        className="hidden sm:inline text-[11px] text-rose-400 hover:text-rose-300 font-mono font-semibold whitespace-nowrap truncate"
+                      >
+                        {debugRuntimeError.type} · L{debugRuntimeError.line}
+                      </button>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
 
-              <div className="flex items-center gap-1">
+              {/* Clean Utility Strip */}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPerfOverlayOpen((open) => !open);
+                    setPerfOverlayMinimized(false);
+                  }}
+                  aria-expanded={perfOverlayOpen}
+                  aria-label="Toggle Performance Monitor Overlay"
+                  title="Performance Monitor Overlay"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                    perfOverlayOpen
+                      ? 'text-emerald-400 bg-emerald-500/15'
+                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                  }`}
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  {latestTelemetry && (
+                    <span className="hidden md:inline font-mono text-[10px] tabular-nums">
+                      {latestTelemetry.executionTimeMs}ms
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHistoryPanelOpen((open) => !open)}
+                  aria-expanded={historyPanelOpen}
+                  aria-label="Toggle Code Execution History"
+                  title="Code Execution History (last 5 runs)"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                    historyPanelOpen
+                      ? 'text-emerald-400 bg-emerald-500/15'
+                      : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                  }`}
+                >
+                  <History className="w-3.5 h-3.5" />
+                  {executionHistory.length > 0 && (
+                    <span className="font-mono text-[10px] tabular-nums">
+                      {executionHistory.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={formatEditorCode}
+                  title="Format code"
+                  aria-label="Format code"
+                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+                >
+                  <AlignLeft className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    writeDraft(problem.id, lang, '');
+                    insertSignatureStub();
+                  }}
+                  title="Reset to default starter code"
+                  aria-label="Reset to default starter code"
+                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen((s) => !s)}
+                    aria-label="Editor settings"
+                    title="Editor settings"
+                    className={`p-1.5 rounded transition-colors ${
+                      settingsOpen
+                        ? 'bg-neutral-800 text-white'
+                        : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                    }`}
+                  >
+                    <Settings2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  {settingsOpen && (
+                    <div className="absolute right-0 top-9 z-40 w-60 rounded-lg border border-neutral-800 bg-[#141419] p-3.5 space-y-3 shadow-xl">
+                      <div className="flex items-center justify-between text-xs font-semibold text-white">
+                        <span>Editor Settings</span>
+                        <button
+                          type="button"
+                          onClick={() => setSettingsOpen(false)}
+                          className="text-neutral-400 hover:text-white"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Font Size</span>
+                        <select
+                          value={editorPrefs.fontSize}
+                          onChange={(e) =>
+                            setEditorPrefs((p) => ({
+                              ...p,
+                              fontSize: Number(e.target.value)
+                            }))
+                          }
+                          className="bg-[#1c1c22] border border-neutral-700 rounded px-2 py-0.5 text-xs text-neutral-200 tabular-nums"
+                        >
+                          {[12, 13, 14, 15, 16].map((sz) => (
+                            <option key={sz} value={sz}>
+                              {sz}px
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Tab Size</span>
+                        <div className="inline-flex rounded border border-neutral-700 bg-[#1c1c22] p-0.5">
+                          {([2, 4] as const).map((ts) => (
+                            <button
+                              key={ts}
+                              type="button"
+                              onClick={() =>
+                                setEditorPrefs((p) => ({ ...p, tabSize: ts }))
+                              }
+                              className={`px-2 py-0.5 rounded text-[11px] tabular-nums ${
+                                editorPrefs.tabSize === ts
+                                  ? 'bg-neutral-700 text-white'
+                                  : 'text-neutral-400'
+                              }`}
+                            >
+                              {ts}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Word Wrap</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditorPrefs((p) => ({
+                              ...p,
+                              wordWrap: p.wordWrap === 'on' ? 'off' : 'on'
+                            }))
+                          }
+                          className={`px-2 py-0.5 rounded border text-[11px] ${
+                            editorPrefs.wordWrap === 'on'
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                              : 'border-neutral-700 bg-[#1c1c22] text-neutral-400'
+                          }`}
+                        >
+                          {editorPrefs.wordWrap === 'on' ? 'On' : 'Off'}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Autocomplete</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditorPrefs((p) => ({
+                              ...p,
+                              autocomplete: !p.autocomplete
+                            }))
+                          }
+                          className={`px-2 py-0.5 rounded border text-[11px] ${
+                            editorPrefs.autocomplete
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                              : 'border-neutral-700 bg-[#1c1c22] text-neutral-400'
+                          }`}
+                        >
+                          {editorPrefs.autocomplete ? 'On' : 'Off'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="w-px h-4 bg-neutral-800 mx-0.5" />
+
                 <button
                   type="button"
                   onClick={() => {
@@ -2110,7 +2340,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                   }}
                   aria-label={editorMaximized ? 'Restore layout' : 'Maximize editor'}
                   title={editorMaximized ? 'Restore layout' : 'Maximize editor'}
-                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-[#404044] transition-colors"
+                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
                 >
                   {editorMaximized ? (
                     <Minimize2 className="w-3.5 h-3.5" />
@@ -2123,7 +2353,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                   onClick={() => setEditorCollapsed((c) => !c)}
                   aria-label={editorCollapsed ? 'Expand code editor' : 'Collapse code editor'}
                   title={editorCollapsed ? 'Expand code editor' : 'Collapse code editor'}
-                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-[#404044] transition-colors"
+                  className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
                 >
                   {editorCollapsed ? (
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -2136,286 +2366,11 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
 
             {!editorCollapsed && (
               <>
-                {/* Secondary LeetCode Language & Icon Utility Bar */}
-                <div className="h-9 px-3 border-b border-[#363638] bg-[#262626] flex items-center justify-between gap-2 text-xs shrink-0">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="relative inline-flex items-center">
-                      <select
-                        aria-label="Editor Language"
-                        value={lang}
-                        onChange={(e) =>
-                          setLang(e.target.value as SolverLanguage)
-                        }
-                        className="appearance-none bg-transparent hover:bg-[#333336] rounded pl-2 pr-6 py-1 text-xs font-medium text-neutral-200 focus:outline-none cursor-pointer transition-colors"
-                      >
-                        <option value="python" className="bg-[#262626] text-neutral-100">
-                          Python 3
-                        </option>
-                        <option value="javascript" className="bg-[#262626] text-neutral-100">
-                          JavaScript
-                        </option>
-                        <option value="typescript" className="bg-[#262626] text-neutral-100">
-                          TypeScript
-                        </option>
-                        <option value="java" className="bg-[#262626] text-neutral-100">
-                          Java
-                        </option>
-                        <option value="c" className="bg-[#262626] text-neutral-100">
-                          C
-                        </option>
-                        <option value="cpp" className="bg-[#262626] text-neutral-100">
-                          C++
-                        </option>
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-neutral-400 pointer-events-none absolute right-1.5" />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditorPrefs((p) => ({ ...p, autocomplete: !p.autocomplete }))
-                      }
-                      title={
-                        editorPrefs.autocomplete
-                          ? 'Auto-complete enabled (click to toggle)'
-                          : 'Auto-complete disabled (click to toggle)'
-                      }
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
-                        editorPrefs.autocomplete
-                          ? 'text-neutral-400 hover:text-neutral-200 hover:bg-[#333336]'
-                          : 'text-neutral-500 hover:text-neutral-300 hover:bg-[#333336]'
-                      }`}
-                    >
-                      <Lock className="w-3 h-3" />
-                      <span>{editorPrefs.autocomplete ? 'Auto' : 'Manual'}</span>
-                    </button>
-
-                    {(() => {
-                      const liveErr = debugSyntaxError || syntaxErrors[0] || null;
-                      if (liveErr) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => jumpToLine(liveErr.line)}
-                            className="hidden sm:inline text-[11px] text-rose-400 hover:text-rose-300 font-mono font-semibold whitespace-nowrap truncate"
-                          >
-                            SyntaxError · L{liveErr.line}
-                          </button>
-                        );
-                      }
-                      if (debugRuntimeError) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => jumpToLine(debugRuntimeError.line)}
-                            className="hidden sm:inline text-[11px] text-rose-400 hover:text-rose-300 font-mono font-semibold whitespace-nowrap truncate"
-                          >
-                            {debugRuntimeError.type} · L{debugRuntimeError.line}
-                          </button>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
-
-                  {/* Right Icon Utility Strip */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={formatEditorCode}
-                      title="Format code"
-                      aria-label="Format code"
-                      className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-[#333336] transition-colors"
-                    >
-                      <AlignLeft className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPerfOverlayOpen((open) => !open);
-                        setPerfOverlayMinimized(false);
-                      }}
-                      aria-expanded={perfOverlayOpen}
-                      aria-label="Toggle Performance Monitor Overlay"
-                      title="Performance Monitor Overlay (execution time & memory)"
-                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                        perfOverlayOpen
-                          ? 'text-emerald-400 bg-emerald-500/15'
-                          : 'text-neutral-400 hover:text-white hover:bg-[#333336]'
-                      }`}
-                    >
-                      <Activity className="w-3.5 h-3.5" />
-                      {latestTelemetry && (
-                        <span className="hidden md:inline font-mono text-[10px] tabular-nums">
-                          {latestTelemetry.executionTimeMs}ms
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setHistoryPanelOpen((open) => !open)}
-                      aria-expanded={historyPanelOpen}
-                      aria-label="Toggle Code Execution History"
-                      title="Code Execution History (last 5 successful runs)"
-                      className={`inline-flex items-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                        historyPanelOpen
-                          ? 'text-emerald-400 bg-emerald-500/15'
-                          : 'text-neutral-400 hover:text-white hover:bg-[#333336]'
-                      }`}
-                    >
-                      <History className="w-3.5 h-3.5" />
-                      {executionHistory.length > 0 && (
-                        <span className="font-mono text-[10px] tabular-nums">
-                          {executionHistory.length}
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={insertSignatureStub}
-                      title="Insert Solution signature stub"
-                      aria-label="Insert signature stub"
-                      className="p-1.5 rounded text-neutral-400 hover:text-emerald-400 hover:bg-[#333336] transition-colors"
-                    >
-                      <Braces className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        writeDraft(problem.id, lang, '');
-                        insertSignatureStub();
-                      }}
-                      title="Reset to default code definition"
-                      aria-label="Reset to default code definition"
-                      className="p-1.5 rounded text-neutral-400 hover:text-white hover:bg-[#333336] transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                    </button>
-
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsOpen((s) => !s)}
-                        aria-label="Editor settings"
-                        title="Editor settings"
-                        className={`p-1.5 rounded transition-colors ${
-                          settingsOpen
-                            ? 'bg-[#3a3a3e] text-white'
-                            : 'text-neutral-400 hover:text-white hover:bg-[#333336]'
-                        }`}
-                      >
-                        <Settings2 className="w-3.5 h-3.5" />
-                      </button>
-
-                      {settingsOpen && (
-                        <div className="absolute right-0 top-9 z-40 w-60 rounded-lg border border-neutral-700 bg-[#1e1e20] p-3.5 space-y-3 shadow-xl">
-                          <div className="flex items-center justify-between text-xs font-semibold text-white">
-                            <span>Editor Settings</span>
-                            <button
-                              type="button"
-                              onClick={() => setSettingsOpen(false)}
-                              className="text-neutral-400 hover:text-white"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-neutral-400">Font Size</span>
-                            <select
-                              value={editorPrefs.fontSize}
-                              onChange={(e) =>
-                                setEditorPrefs((p) => ({
-                                  ...p,
-                                  fontSize: Number(e.target.value)
-                                }))
-                              }
-                              className="bg-[#2b2b2e] border border-neutral-700 rounded px-2 py-0.5 text-xs text-neutral-200 tabular-nums"
-                            >
-                              {[12, 13, 14, 15, 16].map((sz) => (
-                                <option key={sz} value={sz}>
-                                  {sz}px
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-neutral-400">Tab Size</span>
-                            <div className="inline-flex rounded border border-neutral-700 bg-[#2b2b2e] p-0.5">
-                              {([2, 4] as const).map((ts) => (
-                                <button
-                                  key={ts}
-                                  type="button"
-                                  onClick={() =>
-                                    setEditorPrefs((p) => ({ ...p, tabSize: ts }))
-                                  }
-                                  className={`px-2 py-0.5 rounded text-[11px] tabular-nums ${
-                                    editorPrefs.tabSize === ts
-                                      ? 'bg-neutral-600 text-white'
-                                      : 'text-neutral-400'
-                                  }`}
-                                >
-                                  {ts}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-neutral-400">Word Wrap</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditorPrefs((p) => ({
-                                  ...p,
-                                  wordWrap: p.wordWrap === 'on' ? 'off' : 'on'
-                                }))
-                              }
-                              className={`px-2 py-0.5 rounded border text-[11px] ${
-                                editorPrefs.wordWrap === 'on'
-                                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                                  : 'border-neutral-700 bg-[#2b2b2e] text-neutral-400'
-                              }`}
-                            >
-                              {editorPrefs.wordWrap === 'on' ? 'On' : 'Off'}
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-neutral-400">Autocomplete</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditorPrefs((p) => ({
-                                  ...p,
-                                  autocomplete: !p.autocomplete
-                                }))
-                              }
-                              className={`px-2 py-0.5 rounded border text-[11px] ${
-                                editorPrefs.autocomplete
-                                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                                  : 'border-neutral-700 bg-[#2b2b2e] text-neutral-400'
-                              }`}
-                            >
-                              {editorPrefs.autocomplete ? 'On' : 'Off'}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Runtime Availability Notice when a language runtime is absent in container */}
+                {/* Runtime Availability Notice when a language runtime is absent */}
                 {runtimeAvailability[lang] === false && (
                   <div className="px-4 py-1.5 border-b border-amber-800/50 bg-amber-950/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-200">
                     <span>
-                      {LANGUAGE_LABELS[lang]} runtime is currently unavailable in this environment. Switch to an available language to execute code.
+                      {LANGUAGE_LABELS[lang]} runtime is unavailable in this environment. Switch languages to execute code.
                     </span>
                     <button
                       type="button"
@@ -2427,11 +2382,11 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                   </div>
                 )}
 
-                {/* Subtle LeetCode Method Signature Hint Strip when Editor is Empty */}
+                {/* Subtle Signature Hint Strip when Editor is Empty */}
                 {!code.trim() && (
-                  <div className="px-4 py-1.5 border-b border-[#333336] bg-[#222224] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="px-4 py-1.5 border-b border-neutral-800/70 bg-[#101014] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="font-mono text-neutral-400 truncate">
-                      Target:{' '}
+                      Signature:{' '}
                       <span className="text-neutral-200">
                         {leetcodeSpec.isDesignClass
                           ? `class ${leetcodeSpec.methodName}`
@@ -2449,12 +2404,12 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                       onClick={insertSignatureStub}
                       className="font-medium text-emerald-400 hover:text-emerald-300 transition-colors whitespace-nowrap"
                     >
-                      Insert empty signature
+                      Insert starter code
                     </button>
                   </div>
                 )}
 
-                <div className="relative flex-1 min-h-0 bg-[#262626]">
+                <div className="relative flex-1 min-h-0 bg-[#0c0c0f]">
                   <Editor
                     height="100%"
                     language={lang}
@@ -2522,7 +2477,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                     const errCol = syn ? syn.column : undefined;
                     const errMsg = syn ? syn.message : debugRuntimeError!.message;
                     return (
-                      <div className="px-4 py-2 border-t border-rose-500/40 bg-rose-950/40 flex items-start justify-between gap-3 text-xs font-mono">
+                      <div className="px-4 py-2 border-t border-rose-500/40 bg-rose-950/35 flex items-start justify-between gap-3 text-xs font-mono">
                         <div className="flex items-start gap-2 text-rose-200 min-w-0">
                           <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
                           <span className="break-words">
@@ -2544,82 +2499,33 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                     );
                   })()}
 
-                {/* LeetCode Editor Bottom Bar: Ln X, Col Y | Saved  ...  [Debug] [Run] [Submit] */}
-                <div className="h-11 px-3.5 border-t border-[#333336] bg-[#262626] flex items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-2.5 text-xs text-neutral-400 min-w-0">
-                    <span className="font-sans tabular-nums whitespace-nowrap">
+                {/* Calm Editor Status Bar */}
+                <div className="h-8 px-3.5 border-t border-neutral-800/80 bg-[#101014] flex items-center justify-between gap-3 text-[11px] text-neutral-500 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono tabular-nums whitespace-nowrap">
                       Ln {cursorPos.line}, Col {cursorPos.column}
                     </span>
-                    <span className="text-neutral-600">|</span>
+                    <span aria-hidden="true">·</span>
                     <span className="whitespace-nowrap">
-                      {code.trim() ? 'Saved' : 'Empty'}
+                      {code.trim() ? 'Saved locally' : 'Empty'}
                     </span>
-                    {latestTelemetry && (
-                      <>
-                        <span className="hidden xl:inline text-neutral-600">|</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPerfOverlayOpen(true);
-                            setPerfOverlayMinimized(false);
-                          }}
-                          title="Open live performance monitor overlay"
-                          className="hidden xl:inline-flex items-center gap-1.5 font-mono text-[11px] text-neutral-400 hover:text-emerald-400 transition-colors tabular-nums whitespace-nowrap"
-                        >
-                          <span>{latestTelemetry.executionTimeMs} ms</span>
-                          <span className="text-neutral-600">·</span>
-                          <span>{latestTelemetry.memoryUsedMb.toFixed(2)} MB</span>
-                        </button>
-                      </>
-                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  {latestTelemetry && (
                     <button
                       type="button"
-                      onClick={() => handleVisualiseCode(false)}
-                      disabled={isDebugging}
-                      title="Debug / Visualise line-by-line execution"
-                      aria-label="Debug code"
-                      className={`p-1.5 rounded-md transition-colors ${
-                        leftTab === 'visualiser'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'text-amber-400 hover:bg-[#3a3a3d]'
-                      } disabled:opacity-50`}
+                      onClick={() => {
+                        setPerfOverlayOpen(true);
+                        setPerfOverlayMinimized(false);
+                      }}
+                      title="Open live performance monitor"
+                      className="inline-flex items-center gap-1.5 font-mono text-[11px] text-neutral-400 hover:text-emerald-400 transition-colors tabular-nums whitespace-nowrap"
                     >
-                      {isDebugging ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Bug className="w-4 h-4" />
-                      )}
+                      <span>{latestTelemetry.executionTimeMs} ms</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{latestTelemetry.memoryUsedMb.toFixed(2)} MB</span>
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => executeJudge(false)}
-                      disabled={isRunning}
-                      title="Run testcases (Ctrl+Enter)"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#3a3a3d] hover:bg-[#48484c] text-neutral-100 text-xs font-medium transition-colors disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {isRunning && !judgeResult?.isSubmit && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                      )}
-                      <span>Run</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => executeJudge(true)}
-                      disabled={isRunning}
-                      title="Submit solution (Ctrl+Shift+Enter)"
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#2cbb5d] hover:bg-[#26a651] text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {isRunning && judgeResult?.isSubmit && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>Submit</span>
-                    </button>
-                  </div>
+                  )}
                 </div>
               </>
             )}
@@ -2633,7 +2539,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             onMouseDown={startVerticalResize}
             className="h-2 shrink-0 cursor-row-resize flex items-center justify-center group"
           >
-            <div className="h-1 w-10 rounded-full bg-[#3a3a3d] group-hover:bg-emerald-400 transition-colors" />
+            <div className="h-0.5 w-10 rounded-full bg-neutral-800 group-hover:bg-emerald-400 transition-colors" />
           </div>
 
           {/* Bottom Testcase / Test Result Panel */}
@@ -2641,9 +2547,9 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             style={{
               height: consoleCollapsed ? '38px' : `${consoleHeightPx}px`
             }}
-            className="shrink-0 rounded-lg border border-[#3a3a3c] bg-[#262626] flex flex-col overflow-hidden transition-[height] duration-75"
+            className="shrink-0 rounded-lg border border-neutral-800/80 bg-[#0b0b0e] flex flex-col overflow-hidden transition-[height] duration-75"
           >
-            <div className="h-[38px] px-3.5 border-b border-[#363638] bg-[#303033] flex items-center justify-between shrink-0">
+            <div className="h-[38px] px-3.5 border-b border-neutral-800/80 bg-[#111116] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-4 text-xs font-medium">
                 <button
                   type="button"
@@ -2657,10 +2563,10 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                       : 'border-transparent text-neutral-400 hover:text-neutral-200'
                   }`}
                 >
-                  <CheckSquare className="w-3.5 h-3.5 text-[#2cbb5d]" />
+                  <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Testcase</span>
                 </button>
-                <span className="text-neutral-600">|</span>
+                <span className="text-neutral-700">|</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -2673,16 +2579,18 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                       : 'border-transparent text-neutral-400 hover:text-neutral-200'
                   }`}
                 >
-                  <TerminalSquare className="w-3.5 h-3.5 text-[#2cbb5d]" />
+                  <TerminalSquare className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Test Result</span>
                   {judgeResult && (
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
+                      className={`text-[11px] font-medium ${
                         judgeResult.verdict === 'Accepted'
-                          ? 'bg-emerald-400'
-                          : 'bg-rose-400'
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
                       }`}
-                    />
+                    >
+                      · {judgeResult.verdict === 'Accepted' ? 'Passed' : 'Failed'}
+                    </span>
                   )}
                 </button>
               </div>
@@ -2864,11 +2772,11 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                                     : 'bg-[#121216] border-neutral-800 text-neutral-400 hover:text-neutral-200'
                                 }`}
                               >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full ${
-                                    c.passed ? 'bg-emerald-400' : 'bg-rose-400'
-                                  }`}
-                                />
+                                {c.passed ? (
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                ) : (
+                                  <X className="w-3 h-3 text-rose-400" />
+                                )}
                                 <span>{c.label}</span>
                               </button>
                             ))}
@@ -2892,7 +2800,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                                 <span>Input</span>
                                 {typeof activeResultCase.runtimeMs === 'number' && (
                                   <span className="font-mono tabular-nums text-neutral-400">
-                                    Case runtime: {activeResultCase.runtimeMs} ms
+                                    {activeResultCase.runtimeMs} ms
                                   </span>
                                 )}
                               </div>
@@ -2945,18 +2853,9 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    <div className="text-neutral-500">
-                      You must run your code first. Press{' '}
-                      <span className="text-neutral-300">Run</span> (Ctrl+Enter)
-                      or <span className="text-neutral-300">Submit</span>{' '}
-                      (Ctrl+Shift+Enter).
-                    </div>
-                    <ExecutionMetricsTracker
-                      telemetry={latestTelemetry}
-                      history={sessionTelemetry}
-                      isRunning={false}
-                    />
+                  <div className="py-4 text-neutral-500 font-sans">
+                    Press <span className="text-neutral-300 font-medium">Run</span> (Ctrl+Enter) or{' '}
+                    <span className="text-neutral-300 font-medium">Submit</span> (Ctrl+Shift+Enter) to view results.
                   </div>
                 )}
               </div>

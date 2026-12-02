@@ -22,7 +22,7 @@ const DIFFICULTY_META: Record<
   {
     label: 'Easy' | 'Medium' | 'Hard';
     bars: 1 | 2 | 3;
-    badgeClass: string;
+    textClass: string;
     activeBarClass: string;
     inactiveBarClass: string;
   }
@@ -30,23 +30,23 @@ const DIFFICULTY_META: Record<
   easy: {
     label: 'Easy',
     bars: 1,
-    badgeClass: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300',
+    textClass: 'text-emerald-400',
     activeBarClass: 'bg-emerald-400',
-    inactiveBarClass: 'bg-emerald-500/20',
+    inactiveBarClass: 'bg-neutral-800',
   },
   medium: {
     label: 'Medium',
     bars: 2,
-    badgeClass: 'bg-amber-500/10 border-amber-500/40 text-amber-300',
+    textClass: 'text-amber-400',
     activeBarClass: 'bg-amber-400',
-    inactiveBarClass: 'bg-amber-500/20',
+    inactiveBarClass: 'bg-neutral-800',
   },
   hard: {
     label: 'Hard',
     bars: 3,
-    badgeClass: 'bg-rose-500/10 border-rose-500/40 text-rose-300',
+    textClass: 'text-rose-400',
     activeBarClass: 'bg-rose-400',
-    inactiveBarClass: 'bg-rose-500/20',
+    inactiveBarClass: 'bg-neutral-800',
   },
 };
 
@@ -58,14 +58,14 @@ const DifficultyBadge: React.FC<{ difficulty: AlgorithmProblem['difficulty']; fi
   return (
     <span
       aria-label={`Difficulty: ${meta.label}`}
-      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold tracking-tight whitespace-nowrap shrink-0 ${meta.badgeClass} ${
-        fixedWidth ? 'min-w-[84px]' : ''
+      className={`inline-flex items-center gap-1.5 text-xs font-medium tracking-tight whitespace-nowrap shrink-0 ${meta.textClass} ${
+        fixedWidth ? 'w-[70px]' : ''
       }`}
     >
       <span className="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
-        <span className={`w-[3px] h-1 rounded-xs ${meta.bars >= 1 ? meta.activeBarClass : meta.inactiveBarClass}`} />
-        <span className={`w-[3px] h-2 rounded-xs ${meta.bars >= 2 ? meta.activeBarClass : meta.inactiveBarClass}`} />
-        <span className={`w-[3px] h-3 rounded-xs ${meta.bars >= 3 ? meta.activeBarClass : meta.inactiveBarClass}`} />
+        <span className={`w-[2.5px] h-1 rounded-xs ${meta.bars >= 1 ? meta.activeBarClass : meta.inactiveBarClass}`} />
+        <span className={`w-[2.5px] h-2 rounded-xs ${meta.bars >= 2 ? meta.activeBarClass : meta.inactiveBarClass}`} />
+        <span className={`w-[2.5px] h-3 rounded-xs ${meta.bars >= 3 ? meta.activeBarClass : meta.inactiveBarClass}`} />
       </span>
       <span>{meta.label}</span>
     </span>
@@ -174,9 +174,9 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
         {sidebarOpen && (
           <div className="p-4 border-t border-neutral-800/80 space-y-3">
             <div className="space-y-1">
-              <div className="text-xs font-semibold text-white">Interactive Debugger</div>
+              <div className="text-xs font-semibold text-white">Interactive IDE</div>
               <p className="text-[11px] text-neutral-400 leading-relaxed">
-                Execute Python &amp; JavaScript solutions with live line tracing and error diagnostics.
+                Write, judge, and step-debug solutions across Python, JS, TS, Java, C, and C++.
               </p>
             </div>
             <button
@@ -261,10 +261,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
           </div>
 
           {/* Today's Challenge Strip */}
-          <div className="rounded-xl border border-neutral-800 bg-[#0d0d10] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="border-y border-neutral-800/80 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-                <span className="font-semibold text-neutral-200">Today&apos;s Challenge</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                <span className="font-semibold text-neutral-300">Today&apos;s Challenge</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">
                   {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -274,7 +274,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   {isDailySolved ? 'Completed' : 'Unsolved'}
                 </span>
               </div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {dailyProblem.leetcodeNumber && (
                   <span className="text-xs font-mono text-neutral-500 tabular-nums">
                     #{dailyProblem.leetcodeNumber}
@@ -283,8 +283,8 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 <span className="text-sm font-semibold text-white">
                   {dailyProblem.title}
                 </span>
-                <span className="text-xs font-mono text-neutral-500">
-                  W{dailyProblem.week || 1} · {dailyProblem.category || dailyProblem.topics[0]}
+                <span className="text-xs text-neutral-500">
+                  Week {dailyProblem.week || 1} · {dailyProblem.category || dailyProblem.topics[0]}
                 </span>
                 <DifficultyBadge difficulty={dailyProblem.difficulty} />
               </div>
@@ -295,7 +295,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               onClick={() => onSelectProblem(dailyProblem)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
             >
-              <span>{isDailySolved ? 'Review Challenge' : "Solve Today's Challenge"}</span>
+              <span>{isDailySolved ? 'Review Challenge' : 'Solve Challenge'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -311,21 +311,21 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             onResetProgress={onResetProgress}
           />
 
-          {/* TOPICS Filter Pills */}
-          <div className="space-y-3">
+          {/* Topics Filter Strip */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">Topics</span>
+              <span className="text-xs font-medium text-neutral-400">Topics</span>
               {(selectedTopic !== 'All' || selectedWeek !== 'all' || selectedDifficulty !== 'all' || searchQuery) && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                  className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
                 >
                   Clear filters
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {ALL_TOPICS.map(topic => {
                 const active = selectedTopic === topic;
                 const count = ALGORITHM_PROBLEMS.filter(
@@ -336,12 +336,12 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                     key={topic}
                     type="button"
                     onClick={() => setSelectedTopic(active ? 'All' : topic)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300'
+                        ? 'bg-emerald-500/15 text-emerald-300'
                         : count > 0
-                        ? 'bg-transparent border-neutral-800 text-neutral-200 hover:border-neutral-600'
-                        : 'bg-transparent border-neutral-800/60 text-neutral-500 hover:border-neutral-700 hover:text-neutral-300'
+                        ? 'bg-[#121216] text-neutral-300 hover:bg-neutral-800 hover:text-white'
+                        : 'text-neutral-600 hover:text-neutral-300 hover:bg-neutral-900'
                     }`}
                   >
                     {topic}

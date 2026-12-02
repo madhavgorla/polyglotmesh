@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { VisualiserWorkspaceView } from './components/VisualiserWorkspaceView';
 import { ProblemsExplorerView } from './components/visualizer/ProblemsExplorerView';
 import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
-import { DailyStreakCounter } from './components/visualizer/DailyStreakCounter';
 import { CommandPalette } from './components/visualizer/CommandPalette';
 import { ALGORITHM_PROBLEMS, AlgorithmProblem } from './data/visualizerProblems';
 import { getDailyChallengeProblem } from './data/problemInsights';
@@ -224,15 +223,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col font-sans">
       {renderCommandPalette()}
-      <header className="sticky top-0 z-40 w-full bg-[#0a0a0a]/90 backdrop-blur-md border-b border-neutral-900 px-4 sm:px-8 py-3.5">
-        <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-40 w-full bg-[#0a0a0d]/90 backdrop-blur-md border-b border-neutral-800/80 px-4 sm:px-8 h-14 flex items-center">
+        <div className="max-w-[1200px] w-full mx-auto flex items-center justify-between gap-8">
           <a
             href="#top"
             onClick={(e) => {
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+            className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
           >
             PolyglotMesh
           </a>
@@ -250,7 +249,7 @@ export default function App() {
               onClick={() => scrollToSection('animated-illustrations')}
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              Animated Illustrations
+              Illustrations
             </button>
             <button
               type="button"
@@ -261,11 +260,7 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <DailyStreakCounter
-              streak={dailyStreak}
-              onOpenProblems={() => setAppMode('problems')}
-            />
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setAppMode('problems')}
@@ -290,7 +285,7 @@ export default function App() {
 
       <footer className="border-t border-neutral-900 px-6 py-6 text-xs text-neutral-500">
         <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>PolyglotMesh · Interactive Code Visualiser &amp; Live Debugger</span>
+          <span>PolyglotMesh · Interactive Code Visualiser &amp; Multi-Language IDE</span>
           <button
             type="button"
             onClick={() => setAppMode('problems')}

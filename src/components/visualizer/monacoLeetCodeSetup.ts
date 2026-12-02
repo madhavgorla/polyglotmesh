@@ -15,19 +15,19 @@ export function configureLeetCodeMonaco(monaco: any) {
       { token: 'delimiter.bracket', foreground: 'd4d4d4' }
     ],
     colors: {
-      'editor.background': '#262626',
-      'editor.foreground': '#d4d4d4',
+      'editor.background': '#0c0c0f',
+      'editor.foreground': '#e4e4e7',
       'editorCursor.foreground': '#34d399',
-      'editor.lineHighlightBackground': '#2e2e2e',
-      'editor.selectionBackground': '#264f78',
-      'editor.inactiveSelectionBackground': '#3a3d41',
-      'editorLineNumber.foreground': '#737373',
-      'editorLineNumber.activeForeground': '#d4d4d4',
-      'editorGutter.background': '#262626',
-      'editorIndentGuide.background1': '#363636',
-      'editorIndentGuide.activeBackground1': '#525252',
-      'editorBracketMatch.background': '#34d39926',
-      'editorBracketMatch.border': '#34d39988'
+      'editor.lineHighlightBackground': '#16161c',
+      'editor.selectionBackground': '#1e3a5f',
+      'editor.inactiveSelectionBackground': '#27272a',
+      'editorLineNumber.foreground': '#52525b',
+      'editorLineNumber.activeForeground': '#d4d4d8',
+      'editorGutter.background': '#0c0c0f',
+      'editorIndentGuide.background1': '#222229',
+      'editorIndentGuide.activeBackground1': '#3f3f46',
+      'editorBracketMatch.background': '#34d39922',
+      'editorBracketMatch.border': '#34d39980'
     }
   });
   monaco.editor.setTheme('ntree-obsidian');

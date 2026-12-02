@@ -539,14 +539,11 @@ export const AlgorithmIllustrations: React.FC<IllustrationProps> = ({ onImplemen
 
   return (
     <section id="animated-illustrations" aria-labelledby="illustrations-heading" className="space-y-5">
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2.5">
-          <span className="w-3 h-3 rounded-full border-2 border-emerald-400 shrink-0" aria-hidden="true" />
-          <h2 id="illustrations-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Animated illustrations
-          </h2>
-        </div>
-        <p className="font-editorial text-[15px] text-neutral-300">Each problem comes with illustrated solutions.</p>
+      <div className="space-y-1">
+        <h2 id="illustrations-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Animated illustrations
+        </h2>
+        <p className="font-editorial text-[15px] text-neutral-400">Each problem comes with interactive step-by-step illustrations.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
