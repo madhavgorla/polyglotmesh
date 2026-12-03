@@ -12,6 +12,15 @@ import {
   readStoredDailyStreak,
   saveDailyStreak,
 } from './utils/dailyStreak';
+import {
+  awardProblemSolveCoins,
+  claimDailyLoginReward,
+  CoinRewardsState,
+  CoinTransaction,
+  readStoredCoinState,
+  saveCoinState,
+} from './utils/coinRewards';
+import { CoinToast } from './components/visualizer/CoinToast';
 
 type AppMode = 'home' | 'problems' | 'solve';
 
@@ -55,9 +64,45 @@ export default function App() {
   const [storedStreakDates, setStoredStreakDates] = useState<string[]>(
     () => readStoredDailyStreak().solvedDates
   );
+  const [coinState, setCoinState] = useState<CoinRewardsState>(readStoredCoinState);
+  const [coinToast, setCoinToast] = useState<CoinTransaction | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
+
+  useEffect(() => {
+    saveCoinState(coinState);
+  }, [coinState]);
+
+  useEffect(() => {
+    const checkDailyLogin = () => {
+      const current = readStoredCoinState();
+      const { nextState, awarded } = claimDailyLoginReward(current);
+      if (awarded) {
+        saveCoinState(nextState);
+        setCoinState(nextState);
+        setCoinToast(awarded);
+      }
+    };
+    checkDailyLogin();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        checkDailyLogin();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!coinToast) return;
+    const timer = window.setTimeout(() => setCoinToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [coinToast]);
 
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
@@ -96,9 +141,34 @@ export default function App() {
     }
   }, [solveTimestamps]);
 
+  const awardCoinsForProblem = (id: string) => {
+    const targetProblem = ALGORITHM_PROBLEMS.find((p) => p.id === id);
+    if (!targetProblem) return;
+    const { nextState, awarded } = awardProblemSolveCoins(
+      coinState,
+      targetProblem,
+      id === dailyProblem.id
+    );
+    if (awarded) {
+      saveCoinState(nextState);
+      setCoinState(nextState);
+      setCoinToast(awarded);
+    }
+  };
+
+  const handleClaimDailyLogin = () => {
+    const { nextState, awarded } = claimDailyLoginReward(coinState);
+    if (awarded) {
+      saveCoinState(nextState);
+      setCoinState(nextState);
+      setCoinToast(awarded);
+    }
+  };
+
   const handleMarkSolved = (id: string) => {
     setSolvedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setSolveTimestamps((prev) => (prev[id] ? prev : { ...prev, [id]: new Date().toISOString() }));
+    awardCoinsForProblem(id);
   };
 
   const handleToggleSolved = (id: string) => {
@@ -117,6 +187,7 @@ export default function App() {
       setStoredStreakDates(extractDatesFromTimestamps(next));
     } else {
       setSolveTimestamps((prev) => ({ ...prev, [id]: new Date().toISOString() }));
+      awardCoinsForProblem(id);
     }
   };
 
@@ -170,10 +241,13 @@ export default function App() {
     return (
       <>
         {renderCommandPalette()}
+        <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
         <ProblemsExplorerView
           solvedIds={solvedIds}
           solveTimestamps={solveTimestamps}
           dailyStreak={dailyStreak}
+          coinState={coinState}
+          onClaimDailyLogin={handleClaimDailyLogin}
           onToggleSolved={handleToggleSolved}
           onResetProgress={handleResetProgress}
           onSelectProblem={(problem) => openProblemInSolver(problem, solverLang)}
@@ -192,11 +266,14 @@ export default function App() {
     return (
       <>
         {renderCommandPalette()}
+        <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
         <ProblemSolverView
           problem={selectedProblem}
           problems={ALGORITHM_PROBLEMS}
           solvedIds={solvedIds}
           dailyStreak={dailyStreak}
+          coinState={coinState}
+          onClaimDailyLogin={handleClaimDailyLogin}
           initialLanguage={solverLang}
           initialTab={solverInitialTab}
           isSolved={solvedIds.includes(selectedProblem.id)}
@@ -223,6 +300,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col font-sans">
       {renderCommandPalette()}
+      <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
       <header className="sticky top-0 z-40 w-full bg-[#0a0a0d]/90 backdrop-blur-md border-b border-neutral-800/80 px-4 sm:px-8 h-14 flex items-center">
         <div className="max-w-[1200px] w-full mx-auto flex items-center justify-between gap-8">
           <a

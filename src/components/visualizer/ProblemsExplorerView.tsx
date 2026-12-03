@@ -4,7 +4,13 @@ import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/vis
 import { getDailyChallengeProblem } from '../../data/problemInsights';
 import { UserProgressDashboard } from './UserProgressDashboard';
 import { DailyStreakCounter } from './DailyStreakCounter';
+import { CoinBalanceButton } from './CoinBalanceButton';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
+import {
+  CoinRewardsState,
+  DAILY_CHALLENGE_BONUS_COINS,
+  readStoredCoinState,
+} from '../../utils/coinRewards';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
@@ -12,6 +18,8 @@ interface ProblemsExplorerViewProps {
   solvedIds: string[];
   solveTimestamps?: Record<string, string>;
   dailyStreak?: DailyStreakState;
+  coinState?: CoinRewardsState;
+  onClaimDailyLogin?: () => void;
   onToggleSolved?: (problemId: string) => void;
   onResetProgress?: () => void;
   onOpenCommandPalette?: () => void;
@@ -78,6 +86,8 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   solvedIds,
   solveTimestamps = {},
   dailyStreak,
+  coinState,
+  onClaimDailyLogin,
   onToggleSolved,
   onResetProgress,
   onOpenCommandPalette,
@@ -204,7 +214,14 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   {filteredProblems.length} / {ALGORITHM_PROBLEMS.length}
                 </span>
               </div>
-              <DailyStreakCounter streak={dailyStreak ?? readStoredDailyStreak()} align="left" />
+              <div className="flex items-center gap-2">
+                <DailyStreakCounter streak={dailyStreak ?? readStoredDailyStreak()} align="left" />
+                <CoinBalanceButton
+                  coinState={coinState ?? readStoredCoinState()}
+                  onClaimDaily={onClaimDailyLogin}
+                  align="left"
+                />
+              </div>
             </div>
 
             {/* Search + Week + Difficulty Filter Controls */}
@@ -273,6 +290,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 <span className={isDailySolved ? 'text-emerald-400 font-medium' : 'text-neutral-400'}>
                   {isDailySolved ? 'Completed' : 'Unsolved'}
                 </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-amber-300 font-mono tabular-nums">
+                  +{DAILY_CHALLENGE_BONUS_COINS} bonus coins
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {dailyProblem.leetcodeNumber && (
@@ -305,6 +326,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             problems={ALGORITHM_PROBLEMS}
             solvedIds={solvedIds}
             solveTimestamps={solveTimestamps}
+            coinsBalance={coinState?.balance}
             selectedDifficulty={selectedDifficulty}
             onFilterDifficulty={setSelectedDifficulty}
             onSelectProblem={onSelectProblem}

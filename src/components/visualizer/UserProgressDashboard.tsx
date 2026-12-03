@@ -9,6 +9,7 @@ interface UserProgressDashboardProps {
   problems: AlgorithmProblem[];
   solvedIds: string[];
   solveTimestamps?: Record<string, string>;
+  coinsBalance?: number;
   selectedDifficulty?: DifficultyFilter;
   onFilterDifficulty?: (difficulty: DifficultyFilter) => void;
   onSelectProblem?: (problem: AlgorithmProblem) => void;
@@ -38,6 +39,7 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
   problems,
   solvedIds,
   solveTimestamps = {},
+  coinsBalance,
   selectedDifficulty = 'all',
   onFilterDifficulty,
   onSelectProblem,
@@ -228,6 +230,11 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
             <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400 tabular-nums">
               <Flame className="w-3.5 h-3.5" aria-hidden="true" />
               {activityData.currentStreak}d streak
+            </span>
+          )}
+          {typeof coinsBalance === 'number' && (
+            <span className="text-xs font-mono text-amber-300 tabular-nums">
+              {coinsBalance} coins
             </span>
           )}
         </div>

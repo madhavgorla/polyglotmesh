@@ -64,6 +64,7 @@ import { LiveMemoryVisualiser } from './LiveMemoryVisualiser';
 import { PlaybackBar } from './PlaybackBar';
 import { ConfettiBurst } from './ConfettiBurst';
 import { DailyStreakCounter } from './DailyStreakCounter';
+import { CoinBalanceButton } from './CoinBalanceButton';
 import {
   ExecutionMetricsTracker,
   SessionTelemetryEntry
@@ -72,6 +73,7 @@ import { CodeExecutionHistoryPanel } from './CodeExecutionHistoryPanel';
 import { PerformanceMonitorOverlay } from './PerformanceMonitorOverlay';
 import { configureLeetCodeMonaco } from './monacoLeetCodeSetup';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
+import { CoinRewardsState, readStoredCoinState } from '../../utils/coinRewards';
 import {
   DebugResponse,
   DebugStep,
@@ -133,6 +135,8 @@ interface ProblemSolverViewProps {
   problems?: AlgorithmProblem[];
   solvedIds?: string[];
   dailyStreak?: DailyStreakState;
+  coinState?: CoinRewardsState;
+  onClaimDailyLogin?: () => void;
   initialLanguage?: SolverLanguage;
   initialTab?: 'description' | 'visualiser';
   isSolved?: boolean;
@@ -237,6 +241,8 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   problems = ALGORITHM_PROBLEMS,
   solvedIds = [],
   dailyStreak,
+  coinState,
+  onClaimDailyLogin,
   initialLanguage = 'python',
   initialTab = 'description',
   isSolved,
@@ -1549,8 +1555,12 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           </button>
         </div>
 
-        {/* Right Zone: Daily Streak & Focus Stopwatch Timer */}
+        {/* Right Zone: Coins, Daily Streak & Focus Stopwatch Timer */}
         <div className="flex items-center gap-2 shrink-0">
+          <CoinBalanceButton
+            coinState={coinState ?? readStoredCoinState()}
+            onClaimDaily={onClaimDailyLogin}
+          />
           <DailyStreakCounter
             streak={dailyStreak ?? readStoredDailyStreak()}
             onOpenProblems={onBackToProblems}
