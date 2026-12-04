@@ -265,9 +265,35 @@ while (true) {
   }
 ];
 
+export interface LeaderboardEntry {
+  id: string;
+  username: string;
+  coins: number;
+  solvedCount: number;
+  streakDays: number;
+  updatedAt: string;
+  isSeededCompetitor?: boolean;
+}
+
+const DEFAULT_LEADERBOARD: LeaderboardEntry[] = [
+  { id: 'comp-1', username: 'Elena Rostova', coins: 640, solvedCount: 16, streakDays: 14, updatedAt: '2026-12-01T08:00:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-2', username: 'Aarav Shah', coins: 555, solvedCount: 14, streakDays: 11, updatedAt: '2026-12-01T09:15:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-3', username: 'Marcus Chen', coins: 480, solvedCount: 12, streakDays: 9, updatedAt: '2026-12-01T10:30:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-4', username: 'Priya Nair', coins: 415, solvedCount: 10, streakDays: 8, updatedAt: '2026-12-01T11:20:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-5', username: 'Hariom Verma', coins: 350, solvedCount: 9, streakDays: 6, updatedAt: '2026-12-01T12:10:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-6', username: 'Sofia Alvarez', coins: 295, solvedCount: 7, streakDays: 5, updatedAt: '2026-12-01T13:45:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-7', username: 'Kenji Sato', coins: 240, solvedCount: 6, streakDays: 4, updatedAt: '2026-12-01T14:00:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-8', username: 'Naveen K.', coins: 185, solvedCount: 5, streakDays: 3, updatedAt: '2026-12-01T15:20:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-9', username: 'Lucas Meyer', coins: 125, solvedCount: 3, streakDays: 2, updatedAt: '2026-12-01T16:10:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-10', username: 'Ananya Rao', coins: 75, solvedCount: 2, streakDays: 1, updatedAt: '2026-12-01T17:05:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-11', username: 'Daniel Park', coins: 40, solvedCount: 1, streakDays: 1, updatedAt: '2026-12-01T18:00:00.000Z', isSeededCompetitor: true },
+  { id: 'comp-12', username: 'Chloe Brooks', coins: 20, solvedCount: 1, streakDays: 1, updatedAt: '2026-12-01T18:30:00.000Z', isSeededCompetitor: true }
+];
+
 interface PersistedStore {
   scripts: SavedScript[];
   history: ExecutionRecord[];
+  leaderboard: LeaderboardEntry[];
 }
 
 function loadStore(): PersistedStore {
@@ -280,13 +306,21 @@ function loadStore(): PersistedStore {
       const parsed = JSON.parse(raw);
       return {
         scripts: Array.isArray(parsed.scripts) ? parsed.scripts : [...DEFAULT_SCRIPTS],
-        history: Array.isArray(parsed.history) ? parsed.history : []
+        history: Array.isArray(parsed.history) ? parsed.history : [],
+        leaderboard:
+          Array.isArray(parsed.leaderboard) && parsed.leaderboard.length > 0
+            ? parsed.leaderboard
+            : [...DEFAULT_LEADERBOARD]
       };
     }
   } catch (err) {
     console.warn('Could not read store file, initializing defaults:', err);
   }
-  return { scripts: [...DEFAULT_SCRIPTS], history: [] };
+  return {
+    scripts: [...DEFAULT_SCRIPTS],
+    history: [],
+    leaderboard: [...DEFAULT_LEADERBOARD]
+  };
 }
 
 function saveStore(store: PersistedStore) {
@@ -3818,6 +3852,84 @@ app.get('/api/metrics', (_req: Request, res: Response) => {
     languageCounts,
     recentHistory: store.history.slice(0, 10)
   });
+});
+
+function buildRankedLeaderboardResponse(currentUserId?: string) {
+  const sorted = [...store.leaderboard].sort((a, b) => {
+    if (b.coins !== a.coins) return b.coins - a.coins;
+    if (b.solvedCount !== a.solvedCount) return b.solvedCount - a.solvedCount;
+    if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
+    return a.updatedAt.localeCompare(b.updatedAt);
+  });
+
+  const ranked = sorted.map((entry, idx) => ({
+    rank: idx + 1,
+    id: entry.id,
+    username: entry.username,
+    coins: entry.coins,
+    solvedCount: entry.solvedCount,
+    streakDays: entry.streakDays,
+    updatedAt: entry.updatedAt,
+    isCurrentUser: Boolean(currentUserId && entry.id === currentUserId)
+  }));
+
+  const top10 = ranked.slice(0, 10);
+  const currentUserEntry = currentUserId
+    ? ranked.find((item) => item.id === currentUserId) || null
+    : null;
+
+  return {
+    success: true,
+    top10,
+    totalPlayers: ranked.length,
+    currentUserEntry
+  };
+}
+
+// Coin Leaderboard Endpoints (Top 10 + current user rank)
+app.get('/api/leaderboard', (req: Request, res: Response) => {
+  const userId = typeof req.query.userId === 'string' ? req.query.userId.trim() : undefined;
+  res.json(buildRankedLeaderboardResponse(userId));
+});
+
+app.post('/api/leaderboard/sync', (req: Request, res: Response) => {
+  const body = req.body || {};
+  const rawId = typeof body.userId === 'string' ? body.userId.trim() : '';
+  const rawUsername = typeof body.username === 'string' ? body.username.trim() : '';
+  const coins = Number.isFinite(Number(body.coins)) ? Math.max(0, Math.floor(Number(body.coins))) : 0;
+  const solvedCount = Number.isFinite(Number(body.solvedCount))
+    ? Math.max(0, Math.floor(Number(body.solvedCount)))
+    : 0;
+  const streakDays = Number.isFinite(Number(body.streakDays))
+    ? Math.max(0, Math.floor(Number(body.streakDays)))
+    : 0;
+
+  if (!rawId || rawId.length > 64) {
+    return res.status(400).json({ success: false, error: 'Valid userId is required.' });
+  }
+
+  const safeUsername = (rawUsername || 'You').slice(0, 28);
+  const nowIso = new Date().toISOString();
+  const existingIdx = store.leaderboard.findIndex((item) => item.id === rawId);
+
+  const updatedEntry: LeaderboardEntry = {
+    id: rawId,
+    username: safeUsername,
+    coins,
+    solvedCount,
+    streakDays,
+    updatedAt: nowIso,
+    isSeededCompetitor: false
+  };
+
+  if (existingIdx >= 0) {
+    store.leaderboard[existingIdx] = updatedEntry;
+  } else {
+    store.leaderboard.push(updatedEntry);
+  }
+
+  saveStore(store);
+  return res.json(buildRankedLeaderboardResponse(rawId));
 });
 
 // Health & Runtime Availability Endpoint

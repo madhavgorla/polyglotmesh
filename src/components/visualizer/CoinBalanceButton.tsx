@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Coins } from 'lucide-react';
+import { ArrowRight, Check, Coins, Trophy } from 'lucide-react';
 import {
   CoinRewardsState,
   DAILY_CHALLENGE_BONUS_COINS,
@@ -11,6 +11,7 @@ import { toLocalDateKey } from '../../utils/dailyStreak';
 interface CoinBalanceButtonProps {
   coinState: CoinRewardsState;
   onClaimDaily?: () => void;
+  onOpenLeaderboard?: () => void;
   align?: 'left' | 'right';
 }
 
@@ -27,6 +28,7 @@ function formatShortTime(iso: string): string {
 export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
   coinState,
   onClaimDaily,
+  onOpenLeaderboard,
   align = 'right',
 }) => {
   const [open, setOpen] = useState(false);
@@ -189,6 +191,25 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
               ))
             )}
           </div>
+
+          {onOpenLeaderboard && (
+            <div className="p-2.5 border-t border-neutral-800/80 bg-[#0d0d10]">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenLeaderboard();
+                }}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-neutral-800 bg-[#141418] hover:border-amber-500/40 hover:text-white text-neutral-200 font-medium transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Top 10 Leaderboard</span>
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-neutral-500" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

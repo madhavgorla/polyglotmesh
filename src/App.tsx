@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { VisualiserWorkspaceView } from './components/VisualiserWorkspaceView';
-import { ProblemsExplorerView } from './components/visualizer/ProblemsExplorerView';
+import { ProblemsExplorerView, ExplorerTab } from './components/visualizer/ProblemsExplorerView';
 import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
 import { CommandPalette } from './components/visualizer/CommandPalette';
 import { ALGORITHM_PROBLEMS, AlgorithmProblem } from './data/visualizerProblems';
@@ -20,6 +20,12 @@ import {
   readStoredCoinState,
   saveCoinState,
 } from './utils/coinRewards';
+import {
+  PlayerProfile,
+  readPlayerProfile,
+  savePlayerProfile,
+  syncLeaderboardProfile,
+} from './utils/leaderboardClient';
 import { CoinToast } from './components/visualizer/CoinToast';
 
 type AppMode = 'home' | 'problems' | 'solve';
@@ -66,6 +72,8 @@ export default function App() {
   );
   const [coinState, setCoinState] = useState<CoinRewardsState>(readStoredCoinState);
   const [coinToast, setCoinToast] = useState<CoinTransaction | null>(null);
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(readPlayerProfile);
+  const [explorerTab, setExplorerTab] = useState<ExplorerTab>('problems');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
@@ -124,6 +132,28 @@ export default function App() {
   useEffect(() => {
     saveDailyStreak(dailyStreak);
   }, [dailyStreak]);
+
+  useEffect(() => {
+    savePlayerProfile(playerProfile);
+  }, [playerProfile]);
+
+  useEffect(() => {
+    syncLeaderboardProfile({
+      userId: playerProfile.userId,
+      username: playerProfile.username,
+      coins: coinState.balance,
+      solvedCount: solvedIds.length,
+      streakDays: dailyStreak.count,
+    }).catch(() => {
+      // Ignore transient network errors during background sync
+    });
+  }, [
+    playerProfile.userId,
+    playerProfile.username,
+    coinState.balance,
+    solvedIds.length,
+    dailyStreak.count,
+  ]);
 
   useEffect(() => {
     try {
@@ -236,7 +266,19 @@ export default function App() {
     />
   );
 
-  // Mode 2: Dedicated Problems Explorer
+  const openLeaderboardView = () => {
+    setExplorerTab('leaderboard');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleUpdateUsername = (username: string) => {
+    const cleaned = username.trim().slice(0, 28);
+    if (!cleaned) return;
+    setPlayerProfile((prev) => ({ ...prev, username: cleaned }));
+  };
+
+  // Mode 2: Dedicated Problems Explorer & Leaderboard
   if (appMode === 'problems') {
     return (
       <>
@@ -247,6 +289,10 @@ export default function App() {
           solveTimestamps={solveTimestamps}
           dailyStreak={dailyStreak}
           coinState={coinState}
+          playerProfile={playerProfile}
+          activeTab={explorerTab}
+          onChangeTab={setExplorerTab}
+          onUpdateUsername={handleUpdateUsername}
           onClaimDailyLogin={handleClaimDailyLogin}
           onToggleSolved={handleToggleSolved}
           onResetProgress={handleResetProgress}
@@ -274,11 +320,15 @@ export default function App() {
           dailyStreak={dailyStreak}
           coinState={coinState}
           onClaimDailyLogin={handleClaimDailyLogin}
+          onOpenLeaderboard={openLeaderboardView}
           initialLanguage={solverLang}
           initialTab={solverInitialTab}
           isSolved={solvedIds.includes(selectedProblem.id)}
           onSelectProblem={(p) => openProblemInSolver(p, solverLang, 'description')}
-          onBackToProblems={() => setAppMode('problems')}
+          onBackToProblems={() => {
+            setExplorerTab('problems');
+            setAppMode('problems');
+          }}
           onGoHome={() => {
             setAppMode('home');
             window.scrollTo({ top: 0, behavior: 'instant' });
@@ -331,17 +381,30 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setAppMode('problems')}
+              onClick={() => {
+                setExplorerTab('problems');
+                setAppMode('problems');
+              }}
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               Problems
+            </button>
+            <button
+              type="button"
+              onClick={openLeaderboardView}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Leaderboard
             </button>
           </nav>
 
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={() => setAppMode('problems')}
+              onClick={() => {
+                setExplorerTab('problems');
+                setAppMode('problems');
+              }}
               className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
             >
               Solve problems

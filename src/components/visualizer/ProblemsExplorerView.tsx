@@ -1,16 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Layers, Grid2X2, Search, Check, ArrowRight } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Layers, Grid2X2, Search, Check, ArrowRight, Trophy } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
 import { UserProgressDashboard } from './UserProgressDashboard';
 import { DailyStreakCounter } from './DailyStreakCounter';
 import { CoinBalanceButton } from './CoinBalanceButton';
+import { LeaderboardPanel } from './LeaderboardPanel';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import {
   CoinRewardsState,
   DAILY_CHALLENGE_BONUS_COINS,
   readStoredCoinState,
 } from '../../utils/coinRewards';
+import { PlayerProfile, readPlayerProfile } from '../../utils/leaderboardClient';
+
+export type ExplorerTab = 'problems' | 'leaderboard';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
@@ -19,6 +23,10 @@ interface ProblemsExplorerViewProps {
   solveTimestamps?: Record<string, string>;
   dailyStreak?: DailyStreakState;
   coinState?: CoinRewardsState;
+  playerProfile?: PlayerProfile;
+  activeTab?: ExplorerTab;
+  onChangeTab?: (tab: ExplorerTab) => void;
+  onUpdateUsername?: (username: string) => void;
   onClaimDailyLogin?: () => void;
   onToggleSolved?: (problemId: string) => void;
   onResetProgress?: () => void;
@@ -87,6 +95,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   solveTimestamps = {},
   dailyStreak,
   coinState,
+  playerProfile,
+  activeTab,
+  onChangeTab,
+  onUpdateUsername,
   onClaimDailyLogin,
   onToggleSolved,
   onResetProgress,
@@ -97,6 +109,15 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   const [selectedDifficulty, setSelectedDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [internalTab, setInternalTab] = useState<ExplorerTab>('problems');
+  const currentTab = activeTab ?? internalTab;
+  const setCurrentTab = (next: ExplorerTab) => {
+    setInternalTab(next);
+    onChangeTab?.(next);
+  };
+  const resolvedStreak = dailyStreak ?? readStoredDailyStreak();
+  const resolvedCoins = coinState ?? readStoredCoinState();
+  const resolvedProfile = playerProfile ?? readPlayerProfile();
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
   const isDailySolved = solvedIds.includes(dailyProblem.id);
@@ -163,11 +184,31 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
           <nav className="p-2.5 space-y-1">
             <button
               type="button"
-              onClick={resetFilters}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg bg-neutral-800/80 text-white text-xs font-medium transition-colors"
+              onClick={() => {
+                setCurrentTab('problems');
+                resetFilters();
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'problems'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
             >
               <Grid2X2 className="w-4 h-4 text-neutral-200 shrink-0" />
               {sidebarOpen && <span className="whitespace-nowrap">Solve problems</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCurrentTab('leaderboard')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'leaderboard'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">Leaderboard</span>}
             </button>
 
             <button
@@ -207,77 +248,153 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
       <main className="flex-1 min-w-0 px-6 sm:px-10 lg:px-14 py-8 max-w-[1160px]">
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-baseline gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Problems</h1>
-                <span className="text-xs font-mono text-neutral-500 tabular-nums">
-                  {filteredProblems.length} / {ALGORITHM_PROBLEMS.length}
-                </span>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                  {currentTab === 'leaderboard' ? 'Leaderboard' : 'Problems'}
+                </h1>
+                {currentTab === 'problems' && (
+                  <span className="text-xs font-mono text-neutral-500 tabular-nums">
+                    {filteredProblems.length} / {ALGORITHM_PROBLEMS.length}
+                  </span>
+                )}
               </div>
+
+              <div
+                role="tablist"
+                aria-label="Explorer sections"
+                className="inline-flex items-center rounded-lg border border-neutral-800 bg-[#111113] p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'problems'}
+                  onClick={() => setCurrentTab('problems')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'problems'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Problem Set
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'leaderboard'}
+                  onClick={() => setCurrentTab('leaderboard')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'leaderboard'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Top 10
+                </button>
+              </div>
+
               <div className="flex items-center gap-2">
-                <DailyStreakCounter streak={dailyStreak ?? readStoredDailyStreak()} align="left" />
+                <DailyStreakCounter streak={resolvedStreak} align="left" />
                 <CoinBalanceButton
-                  coinState={coinState ?? readStoredCoinState()}
+                  coinState={resolvedCoins}
                   onClaimDaily={onClaimDailyLogin}
+                  onOpenLeaderboard={() => setCurrentTab('leaderboard')}
                   align="left"
                 />
               </div>
             </div>
 
-            {/* Search + Week + Difficulty Filter Controls */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search title or #..."
-                  aria-label="Search problems"
-                  className="bg-[#111113] border border-neutral-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52"
-                />
-              </div>
+            {currentTab === 'problems' ? (
+              /* Search + Week + Difficulty Filter Controls */
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search title or #..."
+                    aria-label="Search problems"
+                    className="bg-[#111113] border border-neutral-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52"
+                  />
+                </div>
 
-              {onOpenCommandPalette && (
-                <button
-                  type="button"
-                  onClick={onOpenCommandPalette}
-                  title="Quick command jump (Ctrl/Cmd + K)"
-                  className="bg-[#111113] border border-neutral-800 hover:border-neutral-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                {onOpenCommandPalette && (
+                  <button
+                    type="button"
+                    onClick={onOpenCommandPalette}
+                    title="Quick command jump (Ctrl/Cmd + K)"
+                    className="bg-[#111113] border border-neutral-800 hover:border-neutral-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                  >
+                    ⌘K
+                  </button>
+                )}
+
+                <select
+                  aria-label="Filter by Week"
+                  value={selectedWeek}
+                  onChange={(e) => setSelectedWeek(e.target.value)}
+                  className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
                 >
-                  ⌘K
-                </button>
-              )}
+                  <option value="all">All Weeks</option>
+                  {Array.from({ length: 12 }, (_, idx) => idx + 1).map(w => (
+                    <option key={w} value={String(w)}>
+                      Week {w}
+                    </option>
+                  ))}
+                </select>
 
-              <select
-                aria-label="Filter by Week"
-                value={selectedWeek}
-                onChange={(e) => setSelectedWeek(e.target.value)}
-                className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                <select
+                  aria-label="Filter by Difficulty"
+                  value={selectedDifficulty}
+                  onChange={(e) => setSelectedDifficulty(e.target.value as 'all' | 'easy' | 'medium' | 'hard')}
+                  className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                >
+                  <option value="all">All Levels</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSelectProblem(dailyProblem)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
               >
-                <option value="all">All Weeks</option>
-                {Array.from({ length: 12 }, (_, idx) => idx + 1).map(w => (
-                  <option key={w} value={String(w)}>
-                    Week {w}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by Difficulty"
-                value={selectedDifficulty}
-                onChange={(e) => setSelectedDifficulty(e.target.value as 'all' | 'easy' | 'medium' | 'hard')}
-                className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
-              >
-                <option value="all">All Levels</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-            </div>
+                <span>Solve Today&apos;s Challenge</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          {/* Today's Challenge Strip */}
+          {currentTab === 'leaderboard' ? (
+            <div className="space-y-6">
+              <LeaderboardPanel
+                profile={resolvedProfile}
+                coins={resolvedCoins.balance}
+                solvedCount={solvedIds.length}
+                streakDays={resolvedStreak.count}
+                onUpdateUsername={(name) => onUpdateUsername?.(name)}
+              />
+
+              {/* Earning Guide Strip */}
+              <div className="border-y border-neutral-800/80 py-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
+                <div className="text-neutral-400">
+                  Earn coins from daily check-ins (+15 to +35) and first-time solves (+20 Easy · +40 Medium · +75 Hard · +25 Daily Challenge bonus).
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrentTab('problems')}
+                  className="text-emerald-400 hover:text-emerald-300 font-medium whitespace-nowrap transition-colors"
+                >
+                  Browse all problems
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Today's Challenge Strip */}
           <div className="border-y border-neutral-800/80 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
@@ -447,6 +564,8 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               })
             )}
           </div>
+            </>
+          )}
         </div>
       </main>
     </div>
