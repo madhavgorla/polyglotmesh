@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Coins, Trophy } from 'lucide-react';
+import { ArrowRight, Check, Coins, ShoppingBag, Trophy } from 'lucide-react';
 import {
   CoinRewardsState,
   DAILY_CHALLENGE_BONUS_COINS,
@@ -12,6 +12,7 @@ interface CoinBalanceButtonProps {
   coinState: CoinRewardsState;
   onClaimDaily?: () => void;
   onOpenLeaderboard?: () => void;
+  onOpenGoodies?: () => void;
   align?: 'left' | 'right';
 }
 
@@ -29,6 +30,7 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
   coinState,
   onClaimDaily,
   onOpenLeaderboard,
+  onOpenGoodies,
   align = 'right',
 }) => {
   const [open, setOpen] = useState(false);
@@ -184,30 +186,52 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
                       {formatShortTime(tx.createdAt)}
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums font-semibold text-amber-300 shrink-0">
-                    +{tx.amount}
+                  <span
+                    className={`font-mono tabular-nums font-semibold shrink-0 ${
+                      tx.amount < 0 ? 'text-neutral-300' : 'text-amber-300'
+                    }`}
+                  >
+                    {tx.amount < 0 ? tx.amount : `+${tx.amount}`}
                   </span>
                 </div>
               ))
             )}
           </div>
 
-          {onOpenLeaderboard && (
-            <div className="p-2.5 border-t border-neutral-800/80 bg-[#0d0d10]">
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenLeaderboard();
-                }}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-neutral-800 bg-[#141418] hover:border-amber-500/40 hover:text-white text-neutral-200 font-medium transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Top 10 Leaderboard</span>
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 text-neutral-500" />
-              </button>
+          {(onOpenGoodies || onOpenLeaderboard) && (
+            <div className="p-2.5 border-t border-neutral-800/80 bg-[#0d0d10] space-y-1.5">
+              {onOpenGoodies && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenGoodies();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-300 font-medium transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Redeem B.Tech Goodies</span>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onOpenLeaderboard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenLeaderboard();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-neutral-800 bg-[#141418] hover:border-amber-500/40 hover:text-white text-neutral-200 font-medium transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Top 10 Leaderboard</span>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-neutral-500" />
+                </button>
+              )}
             </div>
           )}
         </div>

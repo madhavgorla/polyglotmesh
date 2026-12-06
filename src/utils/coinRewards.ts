@@ -6,7 +6,8 @@ export const COIN_REWARDS_STORAGE_KEY = 'polyglotmesh_coin_rewards_v1';
 export type CoinTransactionType =
   | 'daily_login'
   | 'problem_solve'
-  | 'daily_challenge';
+  | 'daily_challenge'
+  | 'goodie_redemption';
 
 export interface CoinTransaction {
   id: string;
@@ -223,4 +224,37 @@ export function awardProblemSolveCoins(
   };
 
   return { nextState, awarded: tx };
+}
+
+export function spendCoinsForGoodie(
+  prev: CoinRewardsState,
+  params: {
+    goodieTitle: string;
+    priceCoins: number;
+    variant: string;
+    orderId: string;
+  },
+  now: Date = new Date()
+): { nextState: CoinRewardsState; transaction: CoinTransaction } | null {
+  const cost = Math.max(1, Math.floor(params.priceCoins));
+  if (prev.balance < cost) {
+    return null;
+  }
+
+  const tx: CoinTransaction = {
+    id: `coin-redeem-${params.orderId}`,
+    type: 'goodie_redemption',
+    amount: -cost,
+    label: `Redeemed · ${params.goodieTitle} (${params.variant})`,
+    createdAt: now.toISOString(),
+  };
+
+  const nextState: CoinRewardsState = {
+    ...prev,
+    balance: prev.balance - cost,
+    totalEarned: Math.max(prev.totalEarned, prev.balance),
+    transactions: [tx, ...prev.transactions].slice(0, MAX_TRANSACTION_HISTORY),
+  };
+
+  return { nextState, transaction: tx };
 }

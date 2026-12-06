@@ -1,11 +1,23 @@
-import React, { useState, useMemo } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Layers, Grid2X2, Search, Check, ArrowRight, Trophy } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  Layers,
+  Grid2X2,
+  Search,
+  Check,
+  ArrowRight,
+  Trophy,
+  ShoppingBag,
+} from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
+import { GoodieOrderRecord } from '../../data/goodiesCatalog';
 import { UserProgressDashboard } from './UserProgressDashboard';
 import { DailyStreakCounter } from './DailyStreakCounter';
 import { CoinBalanceButton } from './CoinBalanceButton';
 import { LeaderboardPanel } from './LeaderboardPanel';
+import { GoodiesStoreView } from './GoodiesStoreView';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import {
   CoinRewardsState,
@@ -14,7 +26,7 @@ import {
 } from '../../utils/coinRewards';
 import { PlayerProfile, readPlayerProfile } from '../../utils/leaderboardClient';
 
-export type ExplorerTab = 'problems' | 'leaderboard';
+export type ExplorerTab = 'problems' | 'leaderboard' | 'goodies';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
@@ -25,8 +37,11 @@ interface ProblemsExplorerViewProps {
   coinState?: CoinRewardsState;
   playerProfile?: PlayerProfile;
   activeTab?: ExplorerTab;
+  initialTopicFilter?: string;
+  initialDifficultyFilter?: 'all' | 'easy' | 'medium' | 'hard';
   onChangeTab?: (tab: ExplorerTab) => void;
   onUpdateUsername?: (username: string) => void;
+  onRedeemGoodie?: (params: { order: GoodieOrderRecord }) => void;
   onClaimDailyLogin?: () => void;
   onToggleSolved?: (problemId: string) => void;
   onResetProgress?: () => void;
@@ -97,20 +112,38 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   coinState,
   playerProfile,
   activeTab,
+  initialTopicFilter,
+  initialDifficultyFilter,
   onChangeTab,
   onUpdateUsername,
+  onRedeemGoodie,
   onClaimDailyLogin,
   onToggleSolved,
   onResetProgress,
   onOpenCommandPalette,
 }) => {
-  const [selectedTopic, setSelectedTopic] = useState<string>('All');
+  const [selectedTopic, setSelectedTopic] = useState<string>(initialTopicFilter || 'All');
   const [selectedWeek, setSelectedWeek] = useState<string>('all');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>(
+    initialDifficultyFilter || 'all'
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [internalTab, setInternalTab] = useState<ExplorerTab>('problems');
   const currentTab = activeTab ?? internalTab;
+
+  useEffect(() => {
+    if (initialTopicFilter !== undefined) {
+      setSelectedTopic(initialTopicFilter || 'All');
+    }
+  }, [initialTopicFilter]);
+
+  useEffect(() => {
+    if (initialDifficultyFilter !== undefined) {
+      setSelectedDifficulty(initialDifficultyFilter || 'all');
+    }
+  }, [initialDifficultyFilter]);
+
   const setCurrentTab = (next: ExplorerTab) => {
     setInternalTab(next);
     onChangeTab?.(next);
@@ -213,11 +246,24 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setCurrentTab('goodies')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'goodies'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4 text-emerald-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">Goodies Store</span>}
+            </button>
+
+            <button
+              type="button"
               onClick={onGoHome}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800/50 text-xs font-medium transition-colors"
             >
-              <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
-              {sidebarOpen && <span className="whitespace-nowrap">Animated illustrations</span>}
+              <Layers className="w-4 h-4 text-neutral-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">B.Tech Home</span>}
             </button>
           </nav>
         </div>
@@ -251,7 +297,11 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-baseline gap-3">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  {currentTab === 'leaderboard' ? 'Leaderboard' : 'Problems'}
+                  {currentTab === 'leaderboard'
+                    ? 'Leaderboard'
+                    : currentTab === 'goodies'
+                    ? 'Goodies Store'
+                    : 'Problems'}
                 </h1>
                 {currentTab === 'problems' && (
                   <span className="text-xs font-mono text-neutral-500 tabular-nums">
@@ -291,6 +341,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 >
                   Top 10
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'goodies'}
+                  onClick={() => setCurrentTab('goodies')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'goodies'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Goodies
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -299,6 +362,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   coinState={resolvedCoins}
                   onClaimDaily={onClaimDailyLogin}
                   onOpenLeaderboard={() => setCurrentTab('leaderboard')}
+                  onOpenGoodies={() => setCurrentTab('goodies')}
                   align="left"
                 />
               </div>
@@ -368,11 +432,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             )}
           </div>
 
-          {currentTab === 'leaderboard' ? (
+          {currentTab === 'goodies' ? (
+            <GoodiesStoreView
+              coinBalance={resolvedCoins.balance}
+              totalEarned={resolvedCoins.totalEarned}
+              profile={resolvedProfile}
+              onRedeemSuccess={({ order }) => onRedeemGoodie?.({ order })}
+              onGoToProblems={() => setCurrentTab('problems')}
+            />
+          ) : currentTab === 'leaderboard' ? (
             <div className="space-y-6">
               <LeaderboardPanel
                 profile={resolvedProfile}
-                coins={resolvedCoins.balance}
+                coins={resolvedCoins.totalEarned}
                 solvedCount={solvedIds.length}
                 streakDays={resolvedStreak.count}
                 onUpdateUsername={(name) => onUpdateUsername?.(name)}
@@ -385,10 +457,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setCurrentTab('problems')}
+                  onClick={() => setCurrentTab('goodies')}
                   className="text-emerald-400 hover:text-emerald-300 font-medium whitespace-nowrap transition-colors"
                 >
-                  Browse all problems
+                  Redeem coins in Goodies Store
                 </button>
               </div>
             </div>

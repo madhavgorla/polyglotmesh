@@ -290,10 +290,38 @@ const DEFAULT_LEADERBOARD: LeaderboardEntry[] = [
   { id: 'comp-12', username: 'Chloe Brooks', coins: 20, solvedCount: 1, streakDays: 1, updatedAt: '2026-12-01T18:30:00.000Z', isSeededCompetitor: true }
 ];
 
+export interface GoodieOrderRecord {
+  orderId: string;
+  userId: string;
+  goodieId: string;
+  goodieTitle: string;
+  category: string;
+  variant: string;
+  priceCoins: number;
+  fullName: string;
+  collegeName: string;
+  branchAndYear: string;
+  email: string;
+  shippingAddress: string;
+  pincode: string;
+  status: string;
+  createdAt: string;
+}
+
+const SERVER_GOODIES_CATALOG: Record<string, { title: string; category: string; priceCoins: number }> = {
+  'goodie-sticker-pack': { title: 'Polyglot Sticker & Enamel Pin Pack', category: 'Desk Gear', priceCoins: 60 },
+  'goodie-dsa-notebook': { title: 'Hardcover Algorithm Field Notebook', category: 'Study', priceCoins: 140 },
+  'goodie-tech-bottle': { title: 'Matte Obsidian Insulated Flask', category: 'Desk Gear', priceCoins: 180 },
+  'goodie-tech-tote': { title: 'Campus Tech Commuter Tote', category: 'Carry', priceCoins: 220 },
+  'goodie-keycap-set': { title: 'DSA Shortcut Mechanical Keycap Set', category: 'Hardware', priceCoins: 320 },
+  'goodie-hoodie-obsidian': { title: 'PolyglotMesh Heavyweight Hoodie', category: 'Apparel', priceCoins: 450 }
+};
+
 interface PersistedStore {
   scripts: SavedScript[];
   history: ExecutionRecord[];
   leaderboard: LeaderboardEntry[];
+  goodieOrders: GoodieOrderRecord[];
 }
 
 function loadStore(): PersistedStore {
@@ -310,7 +338,8 @@ function loadStore(): PersistedStore {
         leaderboard:
           Array.isArray(parsed.leaderboard) && parsed.leaderboard.length > 0
             ? parsed.leaderboard
-            : [...DEFAULT_LEADERBOARD]
+            : [...DEFAULT_LEADERBOARD],
+        goodieOrders: Array.isArray(parsed.goodieOrders) ? parsed.goodieOrders : []
       };
     }
   } catch (err) {
@@ -319,7 +348,8 @@ function loadStore(): PersistedStore {
   return {
     scripts: [...DEFAULT_SCRIPTS],
     history: [],
-    leaderboard: [...DEFAULT_LEADERBOARD]
+    leaderboard: [...DEFAULT_LEADERBOARD],
+    goodieOrders: []
   };
 }
 
@@ -3930,6 +3960,78 @@ app.post('/api/leaderboard/sync', (req: Request, res: Response) => {
 
   saveStore(store);
   return res.json(buildRankedLeaderboardResponse(rawId));
+});
+
+// B.Tech Goodies Store Order Endpoints
+app.get('/api/goodies/orders', (req: Request, res: Response) => {
+  const userId = typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
+  const orders = userId
+    ? store.goodieOrders.filter((o) => o.userId === userId)
+    : store.goodieOrders;
+  res.json({ success: true, orders });
+});
+
+app.post('/api/goodies/redeem', (req: Request, res: Response) => {
+  const body = req.body || {};
+  const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+  const goodieId = typeof body.goodieId === 'string' ? body.goodieId.trim() : '';
+  const variant = typeof body.variant === 'string' ? body.variant.trim() : 'Standard';
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const collegeName = typeof body.collegeName === 'string' ? body.collegeName.trim() : '';
+  const branchAndYear = typeof body.branchAndYear === 'string' ? body.branchAndYear.trim() : '';
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const shippingAddress = typeof body.shippingAddress === 'string' ? body.shippingAddress.trim() : '';
+  const pincode = typeof body.pincode === 'string' ? body.pincode.trim() : '';
+  const coinsAvailable = Number.isFinite(Number(body.coinsAvailable))
+    ? Math.max(0, Math.floor(Number(body.coinsAvailable)))
+    : 0;
+
+  if (!userId || !goodieId) {
+    return res.status(400).json({ success: false, error: 'Missing user or goodie identifier.' });
+  }
+
+  const catalogItem = SERVER_GOODIES_CATALOG[goodieId];
+  if (!catalogItem) {
+    return res.status(404).json({ success: false, error: 'Selected goodie was not found in catalog.' });
+  }
+
+  if (coinsAvailable < catalogItem.priceCoins) {
+    return res.status(400).json({
+      success: false,
+      error: `Insufficient coins. Need ${catalogItem.priceCoins} coins (${coinsAvailable} available).`
+    });
+  }
+
+  if (fullName.length < 2 || collegeName.length < 2 || !email.includes('@') || shippingAddress.length < 6 || pincode.length < 4) {
+    return res.status(400).json({
+      success: false,
+      error: 'Please complete your name, college, valid email, campus/delivery address, and postal code.'
+    });
+  }
+
+  const orderId = `PM-ORD-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+  const order: GoodieOrderRecord = {
+    orderId,
+    userId,
+    goodieId,
+    goodieTitle: catalogItem.title,
+    category: catalogItem.category,
+    variant: variant.slice(0, 48) || 'Standard',
+    priceCoins: catalogItem.priceCoins,
+    fullName: fullName.slice(0, 80),
+    collegeName: collegeName.slice(0, 120),
+    branchAndYear: branchAndYear.slice(0, 60) || 'B.Tech',
+    email: email.slice(0, 120),
+    shippingAddress: shippingAddress.slice(0, 240),
+    pincode: pincode.slice(0, 16),
+    status: 'Order Confirmed — Preparing Campus Dispatch',
+    createdAt: new Date().toISOString()
+  };
+
+  store.goodieOrders = [order, ...store.goodieOrders].slice(0, 200);
+  saveStore(store);
+
+  return res.json({ success: true, order });
 });
 
 // Health & Runtime Availability Endpoint

@@ -5,6 +5,8 @@ import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
 import { CommandPalette } from './components/visualizer/CommandPalette';
 import { ALGORITHM_PROBLEMS, AlgorithmProblem } from './data/visualizerProblems';
 import { getDailyChallengeProblem } from './data/problemInsights';
+import { BTechTrack } from './data/btechTracks';
+import { GoodieOrderRecord } from './data/goodiesCatalog';
 import { SolverLanguage } from './types';
 import {
   computeStreakFromDates,
@@ -19,6 +21,7 @@ import {
   CoinTransaction,
   readStoredCoinState,
   saveCoinState,
+  spendCoinsForGoodie,
 } from './utils/coinRewards';
 import {
   PlayerProfile,
@@ -74,6 +77,8 @@ export default function App() {
   const [coinToast, setCoinToast] = useState<CoinTransaction | null>(null);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile>(readPlayerProfile);
   const [explorerTab, setExplorerTab] = useState<ExplorerTab>('problems');
+  const [presetTopic, setPresetTopic] = useState<string>('All');
+  const [presetDifficulty, setPresetDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
@@ -141,7 +146,7 @@ export default function App() {
     syncLeaderboardProfile({
       userId: playerProfile.userId,
       username: playerProfile.username,
-      coins: coinState.balance,
+      coins: coinState.totalEarned,
       solvedCount: solvedIds.length,
       streakDays: dailyStreak.count,
     }).catch(() => {
@@ -150,7 +155,7 @@ export default function App() {
   }, [
     playerProfile.userId,
     playerProfile.username,
-    coinState.balance,
+    coinState.totalEarned,
     solvedIds.length,
     dailyStreak.count,
   ]);
@@ -272,13 +277,52 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  const openGoodiesView = () => {
+    setExplorerTab('goodies');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleSelectBTechTrack = (track: BTechTrack) => {
+    if (track.actionType === 'goodies') {
+      openGoodiesView();
+      return;
+    }
+    if (track.actionType === 'leaderboard') {
+      openLeaderboardView();
+      return;
+    }
+    if (track.actionType === 'solve-main') {
+      openProblemInSolver(ALGORITHM_PROBLEMS[0], 'cpp', 'description');
+      return;
+    }
+    setPresetTopic(track.filterTopic || 'All');
+    setPresetDifficulty(track.filterDifficulty || 'all');
+    setExplorerTab('problems');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleGoodieRedeemed = ({ order }: { order: GoodieOrderRecord }) => {
+    const result = spendCoinsForGoodie(coinState, {
+      goodieTitle: order.goodieTitle,
+      priceCoins: order.priceCoins,
+      variant: order.variant,
+      orderId: order.orderId,
+    });
+    if (result) {
+      saveCoinState(result.nextState);
+      setCoinState(result.nextState);
+    }
+  };
+
   const handleUpdateUsername = (username: string) => {
     const cleaned = username.trim().slice(0, 28);
     if (!cleaned) return;
     setPlayerProfile((prev) => ({ ...prev, username: cleaned }));
   };
 
-  // Mode 2: Dedicated Problems Explorer & Leaderboard
+  // Mode 2: Dedicated Problems Explorer, Leaderboard & Goodies Store
   if (appMode === 'problems') {
     return (
       <>
@@ -291,8 +335,11 @@ export default function App() {
           coinState={coinState}
           playerProfile={playerProfile}
           activeTab={explorerTab}
+          initialTopicFilter={presetTopic}
+          initialDifficultyFilter={presetDifficulty}
           onChangeTab={setExplorerTab}
           onUpdateUsername={handleUpdateUsername}
+          onRedeemGoodie={handleGoodieRedeemed}
           onClaimDailyLogin={handleClaimDailyLogin}
           onToggleSolved={handleToggleSolved}
           onResetProgress={handleResetProgress}
@@ -321,6 +368,7 @@ export default function App() {
           coinState={coinState}
           onClaimDailyLogin={handleClaimDailyLogin}
           onOpenLeaderboard={openLeaderboardView}
+          onOpenGoodies={openGoodiesView}
           initialLanguage={solverLang}
           initialTab={solverInitialTab}
           isSolved={solvedIds.includes(selectedProblem.id)}
@@ -370,18 +418,13 @@ export default function App() {
               onClick={() => scrollToSection('two-sum-section')}
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              Code Visualiser
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('animated-illustrations')}
-              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              Illustrations
+              Visualiser
             </button>
             <button
               type="button"
               onClick={() => {
+                setPresetTopic('All');
+                setPresetDifficulty('all');
                 setExplorerTab('problems');
                 setAppMode('problems');
               }}
@@ -396,12 +439,21 @@ export default function App() {
             >
               Leaderboard
             </button>
+            <button
+              type="button"
+              onClick={openGoodiesView}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Goodies
+            </button>
           </nav>
 
           <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => {
+                setPresetTopic('All');
+                setPresetDifficulty('all');
                 setExplorerTab('problems');
                 setAppMode('problems');
               }}
@@ -417,23 +469,41 @@ export default function App() {
         <VisualiserWorkspaceView
           onTryRandomProblem={tryRandomProblem}
           onExploreProblems={() => {
+            setPresetTopic('All');
+            setPresetDifficulty('all');
+            setExplorerTab('problems');
             setAppMode('problems');
             window.scrollTo({ top: 0, behavior: 'instant' });
           }}
+          onOpenGoodies={openGoodiesView}
+          onOpenLeaderboard={openLeaderboardView}
+          onSelectTrack={handleSelectBTechTrack}
           onOpenProblem={(prob, lang, tab) => openProblemInSolver(prob, lang || 'python', tab || 'description')}
         />
       </main>
 
       <footer className="border-t border-neutral-900 px-6 py-6 text-xs text-neutral-500">
         <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>PolyglotMesh · Interactive Code Visualiser &amp; Multi-Language IDE</span>
-          <button
-            type="button"
-            onClick={() => setAppMode('problems')}
-            className="text-neutral-400 hover:text-white transition-colors"
-          >
-            Browse All Problems
-          </button>
+          <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Leaderboard &amp; Campus Goodies</span>
+          <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={openGoodiesView}
+              className="text-neutral-400 hover:text-white transition-colors"
+            >
+              Goodies Store
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExplorerTab('problems');
+                setAppMode('problems');
+              }}
+              className="text-neutral-400 hover:text-white transition-colors"
+            >
+              Browse All Problems
+            </button>
+          </div>
         </div>
       </footer>
     </div>
