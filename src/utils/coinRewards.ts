@@ -7,7 +7,8 @@ export type CoinTransactionType =
   | 'daily_login'
   | 'problem_solve'
   | 'daily_challenge'
-  | 'goodie_redemption';
+  | 'goodie_redemption'
+  | 'mock_oa_bonus';
 
 export interface CoinTransaction {
   id: string;
@@ -257,4 +258,43 @@ export function spendCoinsForGoodie(
   };
 
   return { nextState, transaction: tx };
+}
+
+export function awardMockOABonusCoins(
+  prev: CoinRewardsState,
+  params: {
+    sessionId: string;
+    title: string;
+    coins: number;
+    passedCount: number;
+    totalCount: number;
+  },
+  now: Date = new Date()
+): { nextState: CoinRewardsState; awarded: CoinTransaction | null } {
+  const amount = Math.max(0, Math.floor(params.coins));
+  if (amount <= 0) {
+    return { nextState: prev, awarded: null };
+  }
+
+  const txId = `coin-oa-${params.sessionId}`;
+  if (prev.transactions.some((t) => t.id === txId)) {
+    return { nextState: prev, awarded: null };
+  }
+
+  const tx: CoinTransaction = {
+    id: txId,
+    type: 'mock_oa_bonus',
+    amount,
+    label: `Mock OA (${params.passedCount}/${params.totalCount}) · ${params.title}`,
+    createdAt: now.toISOString(),
+  };
+
+  const nextState: CoinRewardsState = {
+    ...prev,
+    balance: prev.balance + amount,
+    totalEarned: prev.totalEarned + amount,
+    transactions: [tx, ...prev.transactions].slice(0, MAX_TRANSACTION_HISTORY),
+  };
+
+  return { nextState, awarded: tx };
 }

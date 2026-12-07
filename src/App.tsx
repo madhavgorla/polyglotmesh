@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { VisualiserWorkspaceView } from './components/VisualiserWorkspaceView';
 import { ProblemsExplorerView, ExplorerTab } from './components/visualizer/ProblemsExplorerView';
 import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
@@ -15,6 +15,7 @@ import {
   saveDailyStreak,
 } from './utils/dailyStreak';
 import {
+  awardMockOABonusCoins,
   awardProblemSolveCoins,
   claimDailyLoginReward,
   CoinRewardsState,
@@ -24,12 +25,27 @@ import {
   spendCoinsForGoodie,
 } from './utils/coinRewards';
 import {
+  ActiveMockOASession,
+  CompletedMockOARecord,
+  loadMockOAHistory,
+  MockOAPreset,
+  saveMockOARecord,
+} from './utils/mockOA';
+import {
+  BadgeDefinition,
+  computeBadgeMetrics,
+  evaluateAndSyncBadges,
+  readUnlockedBadges,
+  saveUnlockedBadges,
+} from './utils/badges';
+import {
   PlayerProfile,
   readPlayerProfile,
   savePlayerProfile,
   syncLeaderboardProfile,
 } from './utils/leaderboardClient';
 import { CoinToast } from './components/visualizer/CoinToast';
+import { BadgeToast } from './components/visualizer/BadgeToast';
 
 type AppMode = 'home' | 'problems' | 'solve';
 
@@ -80,6 +96,12 @@ export default function App() {
   const [presetTopic, setPresetTopic] = useState<string>('All');
   const [presetDifficulty, setPresetDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
+  const [activeMockOA, setActiveMockOA] = useState<ActiveMockOASession | null>(null);
+  const [mockOAHistory, setMockOAHistory] = useState<CompletedMockOARecord[]>(loadMockOAHistory);
+  const [latestMockOAResult, setLatestMockOAResult] = useState<CompletedMockOARecord | null>(null);
+  const [unlockedBadgeMap, setUnlockedBadgeMap] = useState<Record<string, string>>(readUnlockedBadges);
+  const [badgeToast, setBadgeToast] = useState<BadgeDefinition | null>(null);
+  const initialBadgeSyncDoneRef = useRef(false);
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
 
@@ -137,6 +159,39 @@ export default function App() {
   useEffect(() => {
     saveDailyStreak(dailyStreak);
   }, [dailyStreak]);
+
+  const badgeMetrics = useMemo(
+    () =>
+      computeBadgeMetrics({
+        solvedCount: solvedIds.length,
+        dailyStreak,
+        coinState,
+        mockOAHistory,
+      }),
+    [solvedIds.length, dailyStreak, coinState, mockOAHistory]
+  );
+
+  const badgeEvaluation = useMemo(
+    () => evaluateAndSyncBadges(badgeMetrics, unlockedBadgeMap),
+    [badgeMetrics, unlockedBadgeMap]
+  );
+
+  useEffect(() => {
+    if (badgeEvaluation.newlyUnlocked.length > 0) {
+      saveUnlockedBadges(badgeEvaluation.unlockedMap);
+      setUnlockedBadgeMap(badgeEvaluation.unlockedMap);
+      if (initialBadgeSyncDoneRef.current) {
+        setBadgeToast(badgeEvaluation.newlyUnlocked[0]);
+      }
+    }
+    initialBadgeSyncDoneRef.current = true;
+  }, [badgeEvaluation]);
+
+  useEffect(() => {
+    if (!badgeToast) return;
+    const timer = window.setTimeout(() => setBadgeToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [badgeToast]);
 
   useEffect(() => {
     savePlayerProfile(playerProfile);
@@ -283,6 +338,108 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  const openMockOAView = () => {
+    setExplorerTab('oa');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const openProfileView = () => {
+    setExplorerTab('profile');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const startMockOASession = (preset: MockOAPreset, problems: AlgorithmProblem[]) => {
+    if (problems.length === 0) return;
+    const startedAtMs = Date.now();
+    const endsAtMs = startedAtMs + preset.durationMinutes * 60_000;
+    const session: ActiveMockOASession = {
+      sessionId: `oa-${preset.id}-${startedAtMs.toString(36)}`,
+      presetId: preset.id,
+      title: preset.title,
+      problems,
+      solvedProblemIds: [],
+      startedAtMs,
+      endsAtMs,
+      durationMinutes: preset.durationMinutes,
+      fullClearBonusCoins: preset.fullClearBonusCoins,
+      partialPerQuestionCoins: preset.partialPerQuestionCoins,
+    };
+    setLatestMockOAResult(null);
+    setActiveMockOA(session);
+    openProblemInSolver(problems[0], solverLang, 'description');
+  };
+
+  const handleMockOAQuestionCleared = (problemId: string) => {
+    setActiveMockOA((prev) => {
+      if (!prev) return prev;
+      if (prev.solvedProblemIds.includes(problemId)) return prev;
+      return {
+        ...prev,
+        solvedProblemIds: [...prev.solvedProblemIds, problemId],
+      };
+    });
+  };
+
+  const finishMockOASession = () => {
+    const session = activeMockOA;
+    if (!session) return;
+
+    const passedQuestions = session.solvedProblemIds.length;
+    const totalQuestions = session.problems.length;
+    const durationSecondsTaken = Math.max(
+      1,
+      Math.min(
+        session.durationMinutes * 60,
+        Math.round((Date.now() - session.startedAtMs) / 1000)
+      )
+    );
+    const bonusCoinsAwarded =
+      totalQuestions > 0 && passedQuestions === totalQuestions
+        ? session.fullClearBonusCoins
+        : passedQuestions * session.partialPerQuestionCoins;
+
+    const record: CompletedMockOARecord = {
+      sessionId: session.sessionId,
+      presetId: session.presetId,
+      title: session.title,
+      totalQuestions,
+      passedQuestions,
+      durationSecondsTaken,
+      durationMinutesAllowed: session.durationMinutes,
+      bonusCoinsAwarded,
+      completedAt: new Date().toISOString(),
+      problemTitles: session.problems.map((p) => p.title),
+    };
+
+    const nextHistory = saveMockOARecord(record);
+    setMockOAHistory(nextHistory);
+    setLatestMockOAResult(record);
+    setActiveMockOA(null);
+
+    if (bonusCoinsAwarded > 0) {
+      setCoinState((prev) => {
+        const { nextState, awarded } = awardMockOABonusCoins(prev, {
+          sessionId: session.sessionId,
+          title: session.title,
+          coins: bonusCoinsAwarded,
+          passedCount: passedQuestions,
+          totalCount: totalQuestions,
+        });
+        if (awarded) {
+          saveCoinState(nextState);
+          setCoinToast(awarded);
+        }
+        return nextState;
+      });
+    }
+
+    setExplorerTab('oa');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
   const handleSelectBTechTrack = (track: BTechTrack) => {
     if (track.actionType === 'goodies') {
       openGoodiesView();
@@ -328,12 +485,19 @@ export default function App() {
       <>
         {renderCommandPalette()}
         <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
+        <BadgeToast
+          badge={badgeToast}
+          onDismiss={() => setBadgeToast(null)}
+          onOpenProfile={openProfileView}
+        />
         <ProblemsExplorerView
           solvedIds={solvedIds}
           solveTimestamps={solveTimestamps}
           dailyStreak={dailyStreak}
           coinState={coinState}
           playerProfile={playerProfile}
+          badges={badgeEvaluation.statuses}
+          badgeMetrics={badgeMetrics}
           activeTab={explorerTab}
           initialTopicFilter={presetTopic}
           initialDifficultyFilter={presetDifficulty}
@@ -345,6 +509,10 @@ export default function App() {
           onResetProgress={handleResetProgress}
           onSelectProblem={(problem) => openProblemInSolver(problem, solverLang)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          mockOAHistory={mockOAHistory}
+          latestMockOAResult={latestMockOAResult}
+          onStartMockOA={startMockOASession}
+          onDismissMockOAResult={() => setLatestMockOAResult(null)}
           onGoHome={() => {
             setAppMode('home');
             window.scrollTo({ top: 0, behavior: 'instant' });
@@ -360,6 +528,11 @@ export default function App() {
       <>
         {renderCommandPalette()}
         <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
+        <BadgeToast
+          badge={badgeToast}
+          onDismiss={() => setBadgeToast(null)}
+          onOpenProfile={openProfileView}
+        />
         <ProblemSolverView
           problem={selectedProblem}
           problems={ALGORITHM_PROBLEMS}
@@ -369,12 +542,13 @@ export default function App() {
           onClaimDailyLogin={handleClaimDailyLogin}
           onOpenLeaderboard={openLeaderboardView}
           onOpenGoodies={openGoodiesView}
+          onOpenProfile={openProfileView}
           initialLanguage={solverLang}
           initialTab={solverInitialTab}
           isSolved={solvedIds.includes(selectedProblem.id)}
           onSelectProblem={(p) => openProblemInSolver(p, solverLang, 'description')}
           onBackToProblems={() => {
-            setExplorerTab('problems');
+            setExplorerTab(activeMockOA ? 'oa' : 'problems');
             setAppMode('problems');
           }}
           onGoHome={() => {
@@ -384,6 +558,10 @@ export default function App() {
           onSolved={handleMarkSolved}
           onToggleSolved={handleToggleSolved}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          activeMockOA={activeMockOA}
+          onSelectMockOAProblem={(p) => openProblemInSolver(p, solverLang, 'description')}
+          onMockOAQuestionCleared={handleMockOAQuestionCleared}
+          onFinishMockOA={finishMockOASession}
         />
       </>
     );
@@ -399,6 +577,11 @@ export default function App() {
     <div className="min-h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col font-sans">
       {renderCommandPalette()}
       <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
+      <BadgeToast
+        badge={badgeToast}
+        onDismiss={() => setBadgeToast(null)}
+        onOpenProfile={openProfileView}
+      />
       <header className="sticky top-0 z-40 w-full bg-[#0a0a0d]/90 backdrop-blur-md border-b border-neutral-800/80 px-4 sm:px-8 h-14 flex items-center">
         <div className="max-w-[1200px] w-full mx-auto flex items-center justify-between gap-8">
           <a
@@ -431,6 +614,13 @@ export default function App() {
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               Problems
+            </button>
+            <button
+              type="button"
+              onClick={openMockOAView}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Mock OA
             </button>
             <button
               type="button"
@@ -486,6 +676,13 @@ export default function App() {
         <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Leaderboard &amp; Campus Goodies</span>
           <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={openProfileView}
+              className="text-neutral-400 hover:text-white transition-colors"
+            >
+              Profile &amp; Badges
+            </button>
             <button
               type="button"
               onClick={openGoodiesView}

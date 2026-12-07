@@ -10,9 +10,12 @@ interface UserProgressDashboardProps {
   solvedIds: string[];
   solveTimestamps?: Record<string, string>;
   coinsBalance?: number;
+  unlockedBadgesCount?: number;
+  totalBadgesCount?: number;
   selectedDifficulty?: DifficultyFilter;
   onFilterDifficulty?: (difficulty: DifficultyFilter) => void;
   onSelectProblem?: (problem: AlgorithmProblem) => void;
+  onOpenProfile?: () => void;
   onResetProgress?: () => void;
 }
 
@@ -40,9 +43,12 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
   solvedIds,
   solveTimestamps = {},
   coinsBalance,
+  unlockedBadgesCount,
+  totalBadgesCount,
   selectedDifficulty = 'all',
   onFilterDifficulty,
   onSelectProblem,
+  onOpenProfile,
   onResetProgress,
 }) => {
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('curriculum');
@@ -237,6 +243,17 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
               {coinsBalance} coins
             </span>
           )}
+          {typeof unlockedBadgesCount === 'number' &&
+            typeof totalBadgesCount === 'number' &&
+            onOpenProfile && (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="text-xs font-mono text-neutral-300 hover:text-emerald-400 underline underline-offset-2 tabular-nums transition-colors"
+              >
+                {unlockedBadgesCount}/{totalBadgesCount} badges
+              </button>
+            )}
         </div>
 
         <div className="flex items-center gap-2">

@@ -9,6 +9,9 @@ import {
   ArrowRight,
   Trophy,
   ShoppingBag,
+  Timer,
+  BookOpen,
+  User,
 } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
@@ -18,6 +21,9 @@ import { DailyStreakCounter } from './DailyStreakCounter';
 import { CoinBalanceButton } from './CoinBalanceButton';
 import { LeaderboardPanel } from './LeaderboardPanel';
 import { GoodiesStoreView } from './GoodiesStoreView';
+import { MockOAView } from './MockOAView';
+import { DSAPlaybookView } from './DSAPlaybookView';
+import { ProfileView } from './ProfileView';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import {
   CoinRewardsState,
@@ -25,8 +31,20 @@ import {
   readStoredCoinState,
 } from '../../utils/coinRewards';
 import { PlayerProfile, readPlayerProfile } from '../../utils/leaderboardClient';
+import {
+  CompletedMockOARecord,
+  loadMockOAHistory,
+  MockOAPreset,
+} from '../../utils/mockOA';
+import {
+  BadgeMetrics,
+  computeBadgeMetrics,
+  evaluateAndSyncBadges,
+  EvaluatedBadge,
+  readUnlockedBadges,
+} from '../../utils/badges';
 
-export type ExplorerTab = 'problems' | 'leaderboard' | 'goodies';
+export type ExplorerTab = 'problems' | 'oa' | 'playbook' | 'leaderboard' | 'goodies' | 'profile';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
@@ -36,6 +54,8 @@ interface ProblemsExplorerViewProps {
   dailyStreak?: DailyStreakState;
   coinState?: CoinRewardsState;
   playerProfile?: PlayerProfile;
+  badges?: EvaluatedBadge[];
+  badgeMetrics?: BadgeMetrics;
   activeTab?: ExplorerTab;
   initialTopicFilter?: string;
   initialDifficultyFilter?: 'all' | 'easy' | 'medium' | 'hard';
@@ -46,6 +66,10 @@ interface ProblemsExplorerViewProps {
   onToggleSolved?: (problemId: string) => void;
   onResetProgress?: () => void;
   onOpenCommandPalette?: () => void;
+  mockOAHistory?: CompletedMockOARecord[];
+  latestMockOAResult?: CompletedMockOARecord | null;
+  onStartMockOA?: (preset: MockOAPreset, problems: AlgorithmProblem[]) => void;
+  onDismissMockOAResult?: () => void;
 }
 
 const DIFFICULTY_META: Record<
@@ -111,6 +135,8 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   dailyStreak,
   coinState,
   playerProfile,
+  badges: badgesProp,
+  badgeMetrics: badgeMetricsProp,
   activeTab,
   initialTopicFilter,
   initialDifficultyFilter,
@@ -121,6 +147,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   onToggleSolved,
   onResetProgress,
   onOpenCommandPalette,
+  mockOAHistory,
+  latestMockOAResult = null,
+  onStartMockOA,
+  onDismissMockOAResult,
 }) => {
   const [selectedTopic, setSelectedTopic] = useState<string>(initialTopicFilter || 'All');
   const [selectedWeek, setSelectedWeek] = useState<string>('all');
@@ -151,6 +181,29 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   const resolvedStreak = dailyStreak ?? readStoredDailyStreak();
   const resolvedCoins = coinState ?? readStoredCoinState();
   const resolvedProfile = playerProfile ?? readPlayerProfile();
+  const resolvedOAHistory = useMemo(
+    () => mockOAHistory ?? loadMockOAHistory(),
+    [mockOAHistory]
+  );
+  const resolvedBadgeMetrics = useMemo(
+    () =>
+      badgeMetricsProp ??
+      computeBadgeMetrics({
+        solvedCount: solvedIds.length,
+        dailyStreak: resolvedStreak,
+        coinState: resolvedCoins,
+        mockOAHistory: resolvedOAHistory,
+      }),
+    [badgeMetricsProp, solvedIds.length, resolvedStreak, resolvedCoins, resolvedOAHistory]
+  );
+  const resolvedBadges = useMemo(() => {
+    if (badgesProp) return badgesProp;
+    return evaluateAndSyncBadges(resolvedBadgeMetrics, readUnlockedBadges()).statuses;
+  }, [badgesProp, resolvedBadgeMetrics]);
+  const unlockedBadgesCount = useMemo(
+    () => resolvedBadges.filter((b) => b.unlocked).length,
+    [resolvedBadges]
+  );
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
   const isDailySolved = solvedIds.includes(dailyProblem.id);
@@ -233,6 +286,32 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setCurrentTab('oa')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'oa'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <Timer className="w-4 h-4 text-emerald-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">Mock OA</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCurrentTab('playbook')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'playbook'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <BookOpen className="w-4 h-4 text-sky-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">DSA Playbook</span>}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setCurrentTab('leaderboard')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 currentTab === 'leaderboard'
@@ -255,6 +334,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             >
               <ShoppingBag className="w-4 h-4 text-emerald-400 shrink-0" />
               {sidebarOpen && <span className="whitespace-nowrap">Goodies Store</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCurrentTab('profile')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'profile'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <User className="w-4 h-4 text-neutral-200 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">Profile &amp; Badges</span>}
             </button>
 
             <button
@@ -297,10 +389,16 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-baseline gap-3">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  {currentTab === 'leaderboard'
+                  {currentTab === 'oa'
+                    ? 'Mock OA'
+                    : currentTab === 'playbook'
+                    ? 'DSA Playbook'
+                    : currentTab === 'leaderboard'
                     ? 'Leaderboard'
                     : currentTab === 'goodies'
                     ? 'Goodies Store'
+                    : currentTab === 'profile'
+                    ? 'Profile'
                     : 'Problems'}
                 </h1>
                 {currentTab === 'problems' && (
@@ -313,7 +411,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Explorer sections"
-                className="inline-flex items-center rounded-lg border border-neutral-800 bg-[#111113] p-0.5"
+                className="inline-flex items-center rounded-lg border border-neutral-800 bg-[#111113] p-0.5 overflow-x-auto max-w-full"
               >
                 <button
                   type="button"
@@ -327,6 +425,32 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   }`}
                 >
                   Problem Set
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'oa'}
+                  onClick={() => setCurrentTab('oa')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'oa'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Mock OA
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'playbook'}
+                  onClick={() => setCurrentTab('playbook')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'playbook'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Playbook
                 </button>
                 <button
                   type="button"
@@ -354,6 +478,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 >
                   Goodies
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'profile'}
+                  onClick={() => setCurrentTab('profile')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'profile'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Profile
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -363,6 +500,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   onClaimDaily={onClaimDailyLogin}
                   onOpenLeaderboard={() => setCurrentTab('leaderboard')}
                   onOpenGoodies={() => setCurrentTab('goodies')}
+                  onOpenProfile={() => setCurrentTab('profile')}
                   align="left"
                 />
               </div>
@@ -432,7 +570,31 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             )}
           </div>
 
-          {currentTab === 'goodies' ? (
+          {currentTab === 'profile' ? (
+            <ProfileView
+              profile={resolvedProfile}
+              badges={resolvedBadges}
+              metrics={resolvedBadgeMetrics}
+              totalProblems={ALGORITHM_PROBLEMS.length}
+              totalCoinsEarned={resolvedCoins.totalEarned}
+              coinBalance={resolvedCoins.balance}
+              onUpdateUsername={(name) => onUpdateUsername?.(name)}
+              onGoToProblems={() => setCurrentTab('problems')}
+              onGoToMockOA={() => setCurrentTab('oa')}
+            />
+          ) : currentTab === 'oa' ? (
+            <MockOAView
+              history={resolvedOAHistory}
+              latestResult={latestMockOAResult}
+              onStartSession={(preset, problems) => onStartMockOA?.(preset, problems)}
+              onDismissLatestResult={() => onDismissMockOAResult?.()}
+            />
+          ) : currentTab === 'playbook' ? (
+            <DSAPlaybookView
+              solvedIds={solvedIds}
+              onSelectProblem={onSelectProblem}
+            />
+          ) : currentTab === 'goodies' ? (
             <GoodiesStoreView
               coinBalance={resolvedCoins.balance}
               totalEarned={resolvedCoins.totalEarned}
@@ -516,9 +678,12 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             solvedIds={solvedIds}
             solveTimestamps={solveTimestamps}
             coinsBalance={coinState?.balance}
+            unlockedBadgesCount={unlockedBadgesCount}
+            totalBadgesCount={resolvedBadges.length}
             selectedDifficulty={selectedDifficulty}
             onFilterDifficulty={setSelectedDifficulty}
             onSelectProblem={onSelectProblem}
+            onOpenProfile={() => setCurrentTab('profile')}
             onResetProgress={onResetProgress}
           />
 

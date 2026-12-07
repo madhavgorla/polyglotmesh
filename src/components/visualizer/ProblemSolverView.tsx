@@ -74,6 +74,7 @@ import { PerformanceMonitorOverlay } from './PerformanceMonitorOverlay';
 import { configureLeetCodeMonaco } from './monacoLeetCodeSetup';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import { CoinRewardsState, readStoredCoinState } from '../../utils/coinRewards';
+import { ActiveMockOASession } from '../../utils/mockOA';
 import {
   DebugResponse,
   DebugStep,
@@ -139,6 +140,7 @@ interface ProblemSolverViewProps {
   onClaimDailyLogin?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenGoodies?: () => void;
+  onOpenProfile?: () => void;
   initialLanguage?: SolverLanguage;
   initialTab?: 'description' | 'visualiser';
   isSolved?: boolean;
@@ -148,6 +150,10 @@ interface ProblemSolverViewProps {
   onSolved: (problemId: string) => void;
   onToggleSolved?: (problemId: string) => void;
   onOpenCommandPalette?: () => void;
+  activeMockOA?: ActiveMockOASession | null;
+  onSelectMockOAProblem?: (problem: AlgorithmProblem) => void;
+  onMockOAQuestionCleared?: (problemId: string) => void;
+  onFinishMockOA?: () => void;
 }
 
 const PREFS_STORAGE_KEY = 'polyglotmesh_editor_prefs_v1';
@@ -247,6 +253,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   onClaimDailyLogin,
   onOpenLeaderboard,
   onOpenGoodies,
+  onOpenProfile,
   initialLanguage = 'python',
   initialTab = 'description',
   isSolved,
@@ -255,7 +262,11 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   onGoHome,
   onSolved,
   onToggleSolved,
-  onOpenCommandPalette
+  onOpenCommandPalette,
+  activeMockOA,
+  onSelectMockOAProblem,
+  onMockOAQuestionCleared,
+  onFinishMockOA
 }) => {
   // Problem signature spec & language starter template
   const leetcodeSpec = useMemo(() => getLeetCodeSpec(problem), [problem]);
@@ -273,7 +284,18 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   // Left & Bottom Panel Tabs
   const [leftTab, setLeftTab] = useState<'description' | 'notes' | 'submissions' | 'visualiser'>(initialTab);
   const [runtimeAvailability, setRuntimeAvailability] = useState<Partial<Record<SolverLanguage, boolean>>>({});
-  const [bottomTab, setBottomTab] = useState<'cases' | 'result'>('cases');
+  const [bottomTab, setBottomTab] = useState<'cases' | 'result' | 'console'>('cases');
+  const [consoleRunning, setConsoleRunning] = useState<boolean>(false);
+  const [consoleOutput, setConsoleOutput] = useState<{
+    success: boolean;
+    output: string;
+    error: string | null;
+    executionTimeMs: number;
+    memoryUsedMb?: number;
+  } | null>(null);
+  const [oaRemainingSec, setOaRemainingSec] = useState<number>(() =>
+    activeMockOA ? Math.max(0, Math.floor((activeMockOA.endsAtMs - Date.now()) / 1000)) : 0
+  );
   const [topicsOpen, setTopicsOpen] = useState<boolean>(false);
   const [openHints, setOpenHints] = useState<[boolean, boolean]>([false, false]);
   const [submissions, setSubmissions] = useState<ProblemSubmissionRecord[]>(() =>
@@ -949,6 +971,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         if (isSubmit && data.verdict === 'Accepted') {
           setLocalSolved(true);
           onSolved(problem.id);
+          onMockOAQuestionCleared?.(problem.id);
           setConfettiTrigger((prev) => prev + 1);
           setTimerRunning(false);
         } else if (data.cases?.length) {
@@ -979,9 +1002,65 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
       code,
       problem.expectedPrintSubstring,
       problem.id,
-      onSolved
+      onSolved,
+      onMockOAQuestionCleared
     ]
   );
+
+  useEffect(() => {
+    if (!activeMockOA) return;
+    const updateRemaining = () => {
+      const rem = Math.max(0, Math.floor((activeMockOA.endsAtMs - Date.now()) / 1000));
+      setOaRemainingSec(rem);
+      if (rem === 0) {
+        onFinishMockOA?.();
+      }
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeMockOA, onFinishMockOA]);
+
+  const executeMainConsole = useCallback(async () => {
+    if (consoleRunning || !code.trim()) return;
+    setConsoleRunning(true);
+    setConsoleCollapsed(false);
+    setBottomTab('console');
+    try {
+      const res = await fetch('/api/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language: lang,
+          code,
+          timeoutMs: 3000
+        })
+      });
+      const data = await res.json();
+      setConsoleOutput({
+        success: Boolean(data.success),
+        output: typeof data.output === 'string' ? data.output : '',
+        error: typeof data.error === 'string' ? data.error : null,
+        executionTimeMs: Number(data.executionTimeMs) || 0,
+        memoryUsedMb:
+          typeof data.memoryUsedMb === 'number'
+            ? data.memoryUsedMb
+            : data.telemetry?.memoryUsedMb
+      });
+      if (data.telemetry) {
+        setLatestTelemetry(data.telemetry);
+      }
+    } catch (err: any) {
+      setConsoleOutput({
+        success: false,
+        output: '',
+        error: err?.message || 'Console execution failed',
+        executionTimeMs: 0
+      });
+    } finally {
+      setConsoleRunning(false);
+    }
+  }, [consoleRunning, code, lang]);
 
   const debugSpecificCase = useCallback(
     (caseIdx: number, startPlayback = false) => {
@@ -1566,6 +1645,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             onClaimDaily={onClaimDailyLogin}
             onOpenLeaderboard={onOpenLeaderboard}
             onOpenGoodies={onOpenGoodies}
+            onOpenProfile={onOpenProfile}
           />
           <DailyStreakCounter
             streak={dailyStreak ?? readStoredDailyStreak()}
@@ -1606,6 +1686,58 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Active Timed Mock OA Assessment Strip */}
+      {activeMockOA && (
+        <div className="px-3 sm:px-4 py-1.5 border-b border-emerald-500/30 bg-[#0d1512] flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <span className="font-semibold text-emerald-300 truncate">
+              {activeMockOA.title}
+            </span>
+            <div className="flex items-center gap-1">
+              {activeMockOA.problems.map((q, idx) => {
+                const isCurrent = q.id === problem.id;
+                const cleared = activeMockOA.solvedProblemIds.includes(q.id);
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => onSelectMockOAProblem?.(q)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[11px] transition-colors ${
+                      isCurrent
+                        ? 'border-emerald-400/60 bg-emerald-500/20 text-white'
+                        : cleared
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                        : 'border-neutral-800 bg-[#121216] text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <span>Q{idx + 1}</span>
+                    {cleared && <Check className="w-3 h-3 text-emerald-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono tabular-nums font-semibold ${
+                oaRemainingSec <= 180 ? 'text-rose-400' : 'text-amber-300'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {formatTimer(oaRemainingSec)}
+            </span>
+            <button
+              type="button"
+              onClick={onFinishMockOA}
+              className="px-2.5 py-1 rounded bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-[11px] transition-colors whitespace-nowrap"
+            >
+              Finish Assessment
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Split Workspace */}
       <div
@@ -2609,6 +2741,22 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                     </span>
                   )}
                 </button>
+                <span className="text-neutral-700">|</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBottomTab('console');
+                    setConsoleCollapsed(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 py-2 border-b-2 transition-colors whitespace-nowrap ${
+                    bottomTab === 'console'
+                      ? 'border-white text-white'
+                      : 'border-transparent text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Console (main)</span>
+                </button>
               </div>
 
               <button
@@ -2629,7 +2777,72 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
 
             {!consoleCollapsed && (
               <div className="p-4 flex-1 overflow-y-auto font-mono text-xs">
-                {bottomTab === 'cases' ? (
+                {bottomTab === 'console' ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-sans text-xs text-neutral-400">
+                        Execute your <code className="font-mono text-neutral-200">main()</code> entry point directly in {LANGUAGE_LABELS[lang]}.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={executeMainConsole}
+                        disabled={consoleRunning || !code.trim()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-sans font-semibold text-[11px] transition-colors disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {consoleRunning ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Play className="w-3 h-3 fill-current" />
+                        )}
+                        <span>Run main()</span>
+                      </button>
+                    </div>
+
+                    {consoleRunning ? (
+                      <div className="flex items-center gap-2 text-neutral-400 py-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                        <span>Executing main() in {LANGUAGE_LABELS[lang]}...</span>
+                      </div>
+                    ) : consoleOutput ? (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                          <span
+                            className={
+                              consoleOutput.success ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'
+                            }
+                          >
+                            {consoleOutput.success ? 'Exited cleanly' : 'Execution error'}
+                          </span>
+                          <span className="tabular-nums">
+                            {consoleOutput.executionTimeMs} ms
+                            {typeof consoleOutput.memoryUsedMb === 'number'
+                              ? ` · ${consoleOutput.memoryUsedMb.toFixed(2)} MB`
+                              : ''}
+                          </span>
+                        </div>
+                        {consoleOutput.output && (
+                          <pre className="p-3 rounded-md bg-[#121216] border border-neutral-800/80 text-neutral-100 whitespace-pre-wrap break-words">
+                            {consoleOutput.output}
+                          </pre>
+                        )}
+                        {consoleOutput.error && (
+                          <pre className="p-3 rounded-md bg-rose-950/25 border border-rose-900/60 text-rose-300 whitespace-pre-wrap break-words">
+                            {consoleOutput.error}
+                          </pre>
+                        )}
+                        {!consoleOutput.output && !consoleOutput.error && (
+                          <div className="text-neutral-500">
+                            Program exited with no stdout output.
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="py-3 text-neutral-500 font-sans">
+                        Click <span className="text-neutral-200 font-medium">Run main()</span> to print raw stdout from your <code className="font-mono text-neutral-300">main</code> entry point—just like a university lab console.
+                      </div>
+                    )}
+                  </div>
+                ) : bottomTab === 'cases' ? (
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {testCases.map((tc, idx) => (
