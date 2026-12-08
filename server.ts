@@ -3,27 +3,27 @@ import type { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import http from 'http';
-import { spawn, execSync } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import vm from 'vm';
 import fs from 'fs';
 import * as acorn from 'acorn';
 import {
   EXTRA_RUNTIMES,
   HAS_NATIVE_JAVA,
-  ExecutionTelemetryPayload,
+  type ExecutionTelemetryPayload,
   auditExtraLanguageSecurity,
   buildTelemetrySnapshot,
   checkPolyglotSyntax,
   executeStandaloneNativeScript,
   judgeCompiledLanguage,
   transpileTypeScript
-} from './serverPolyglot';
+} from './serverPolyglot.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '128kb' }));
 
@@ -79,20 +79,27 @@ if (PROXY_BACKEND) {
 }
 // -----------------------------------------------------------------------------
 
-// Detect real runtime availability in the current environment
+// Detect real runtime availability in the current environment (cross-platform Windows/macOS/Linux)
 function checkCommandAvailable(cmd: string): boolean {
   try {
-    execSync(`which ${cmd}`, { stdio: 'ignore' });
+    const locator = process.platform === 'win32' ? 'where' : 'which';
+    execFileSync(locator, [cmd], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
   }
 }
 
+const PYTHON_CMD: string | null = checkCommandAvailable('python3')
+  ? 'python3'
+  : checkCommandAvailable('python')
+  ? 'python'
+  : null;
+
 const RUNTIME_AVAILABILITY = {
   javascript: true, // Isolated Node.js VM runtime
   typescript: EXTRA_RUNTIMES.typescript,
-  python: checkCommandAvailable('python3'),
+  python: Boolean(PYTHON_CMD),
   java: EXTRA_RUNTIMES.java,
   c: EXTRA_RUNTIMES.c,
   cpp: EXTRA_RUNTIMES.cpp,
@@ -512,7 +519,10 @@ except Exception as e:
     print(json.dumps({'valid': False, 'errors': [{'line': 1, 'column': 1, 'message': str(e)}]}))
 `;
 
-    const py = spawn('python3', ['-c', checkScript]);
+    if (!PYTHON_CMD) {
+      return res.json({ valid: true, errors: [] });
+    }
+    const py = spawn(PYTHON_CMD, ['-c', checkScript]);
     let stdout = '';
     py.stdout.on('data', d => { stdout += d.toString(); });
     py.stdin.write(code);
@@ -1372,7 +1382,11 @@ app.post('/api/debug', async (req: Request, res: Response) => {
   }
 
   const pyDebugHarness = `
-import ast, io, json, sys, traceback, math, heapq, bisect, collections, time, tracemalloc, resource
+import ast, io, json, sys, traceback, math, heapq, bisect, collections, time, tracemalloc
+try:
+    import resource
+except ImportError:
+    resource = None
 from collections import defaultdict, deque, Counter
 from typing import List, Dict, Set, Tuple, Optional, Any, Callable
 
@@ -1634,8 +1648,10 @@ try:
                 __pm_rss_kb = int(__line.split()[1])
 except Exception:
     pass
-if __pm_rss_kb <= 0:
+if __pm_rss_kb <= 0 and resource is not None:
     __pm_rss_kb = max(1, int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
+elif __pm_rss_kb <= 0:
+    __pm_rss_kb = max(1, round(__pm_peak_b / 1024))
 
 print(json.dumps({
     "success": runtime_err is None,
@@ -1651,7 +1667,7 @@ print(json.dumps({
 }))
 `;
 
-  const py = spawn('python3', ['-I', '-c', pyDebugHarness], {
+  const py = spawn(PYTHON_CMD || 'python3', ['-I', '-c', pyDebugHarness], {
     timeout: deadline,
     env: {
       PYTHONUNBUFFERED: '1',
@@ -2085,7 +2101,11 @@ app.post('/api/execute', async (req: Request, res: Response) => {
     // Python execution via isolated Python 3 process (-I isolated mode) with real memory & timing
     if (normalizedLang === 'python') {
       const pyRunnerWrapper = `
-import sys, time, tracemalloc, resource, json
+import sys, time, tracemalloc, json
+try:
+    import resource
+except ImportError:
+    resource = None
 user_src = sys.argv[1]
 tracemalloc.start()
 __t0 = time.perf_counter_ns()
@@ -2112,13 +2132,15 @@ finally:
                     __rss_kb = int(__line.split()[1])
     except Exception:
         pass
-    if __rss_kb <= 0:
+    if __rss_kb <= 0 and resource is not None:
         __rss_kb = max(1, int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
+    elif __rss_kb <= 0:
+        __rss_kb = max(1, round(__peak_b / 1024))
     print("\\n__PM_EXEC_METRICS__=" + json.dumps({"execMs": __exec_ms, "peakMemoryKb": __rss_kb, "tracedHeapKb": max(1, round(__peak_b / 1024))}), flush=True)
 if __err_code != 0:
     sys.exit(__err_code)
 `;
-      const pyProcess = spawn('python3', ['-I', '-c', pyRunnerWrapper, code], {
+      const pyProcess = spawn(PYTHON_CMD || 'python3', ['-I', '-c', pyRunnerWrapper, code], {
         timeout: deadline,
         env: {
           PYTHONUNBUFFERED: '1',
@@ -3032,7 +3054,11 @@ app.post('/api/judge', async (req: Request, res: Response) => {
   }
 
   const pyJudgeScript = `
-import sys, json, io, ast, copy, math, collections, heapq, bisect, itertools, functools, re, types, traceback, time, tracemalloc, resource
+import sys, json, io, ast, copy, math, collections, heapq, bisect, itertools, functools, re, types, traceback, time, tracemalloc
+try:
+    import resource
+except ImportError:
+    resource = None
 from typing import List, Dict, Set, Tuple, Optional, Any, Callable
 from collections import defaultdict, deque, Counter
 from contextlib import redirect_stdout
@@ -3251,8 +3277,10 @@ def collect_py_metrics(t0_ns):
                     rss_kb = int(line.split()[1])
     except Exception:
         pass
-    if rss_kb <= 0:
+    if rss_kb <= 0 and resource is not None:
         rss_kb = max(1, int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
+    elif rss_kb <= 0:
+        rss_kb = max(1, round(peak_b / 1024))
     return exec_ms, rss_kb, max(1, round(peak_b / 1024))
 
 tracemalloc.start()
@@ -3436,7 +3464,7 @@ print(json.dumps({
 }))
 `;
 
-  const pyProcess = spawn('python3', ['-I', '-c', pyJudgeScript], {
+  const pyProcess = spawn(PYTHON_CMD || 'python3', ['-I', '-c', pyJudgeScript], {
     timeout: deadline,
     env: {
       PYTHONUNBUFFERED: '1',
@@ -3687,7 +3715,7 @@ if result is None:
 print(json.dumps(result))
 `;
 
-    const py = spawn('python3', ['-I', '-c', runner], { timeout: 2000 });
+    const py = spawn(PYTHON_CMD || 'python3', ['-I', '-c', runner], { timeout: 2000 });
     let stdout = '';
     let stderr = '';
     py.stdout.on('data', d => { stdout += d.toString(); });

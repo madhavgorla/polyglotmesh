@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -8,13 +8,16 @@ import {
   checkJavaFallbackSyntax,
   executeJavaFallbackScript,
   judgeJavaFallback
-} from './serverJavaFallback';
+} from './serverJavaFallback.ts';
 
 export type PolyglotLang = 'python' | 'javascript' | 'typescript' | 'java' | 'c' | 'cpp';
 
+const NATIVE_BIN_NAME = process.platform === 'win32' ? 'main.exe' : 'main';
+
 export function checkCommandAvailable(cmd: string): boolean {
   try {
-    execSync(`which ${cmd}`, { stdio: 'ignore' });
+    const locator = process.platform === 'win32' ? 'where' : 'which';
+    execFileSync(locator, [cmd], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
@@ -352,7 +355,7 @@ function buildJavaSolutionFile(code: string): { source: string; headerLines: num
 function cNodePreamble(code: string): string {
   const definesListNode = /\bstruct\s+ListNode\s*\{/.test(code);
   const definesTreeNode = /\bstruct\s+TreeNode\s*\{/.test(code);
-  let pre = '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdbool.h>\n#include <math.h>\n#include <limits.h>\n#include <time.h>\n#include <sys/resource.h>\n';
+  let pre = '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdbool.h>\n#include <math.h>\n#include <limits.h>\n#include <time.h>\n#ifndef _WIN32\n#include <sys/resource.h>\n#endif\n';
   if (!definesListNode) {
     pre += 'struct ListNode { int val; struct ListNode *next; };\n';
   }
@@ -380,7 +383,9 @@ function cppNodePreamble(code: string): string {
 #include <sstream>
 #include <numeric>
 #include <chrono>
+#ifndef _WIN32
 #include <sys/resource.h>
+#endif
 using namespace std;
 `;
   if (!definesListNode) {
@@ -480,14 +485,14 @@ export async function executeStandaloneNativeScript(
       const src = `#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdbool.h>\n#include <math.h>\n#line 1 "main.c"\n${code}\n`;
       fs.writeFileSync(path.join(dir, 'main.c'), src, 'utf-8');
       const compStart = Date.now();
-      const comp = await runCommandWithTimeout('gcc', ['-O2', '-std=c11', 'main.c', '-lm', '-o', 'main'], dir, 5000);
+      const comp = await runCommandWithTimeout('gcc', ['-O2', '-std=c11', 'main.c', '-lm', '-o', NATIVE_BIN_NAME], dir, 5000);
       const compileTimeMs = Date.now() - compStart;
       if (comp.code !== 0) {
         const d = parseGccDiagnostic(comp.stderr, 'main.c');
         return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'GCC C11 Native Compiler', compileTimeMs };
       }
       const runStart = Date.now();
-      const run = await runCommandWithTimeout('./main', [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
       const execMs = Math.max(1, Date.now() - runStart);
       const telemetry = buildTelemetrySnapshot({
         executionTimeMs: execMs,
@@ -534,14 +539,14 @@ export async function executeStandaloneNativeScript(
       const src = `${cppNodePreamble(code)}\n#line 1 "main.cpp"\n${code}\n`;
       fs.writeFileSync(path.join(dir, 'main.cpp'), src, 'utf-8');
       const compStart = Date.now();
-      const comp = await runCommandWithTimeout('g++', ['-O2', '-std=c++17', 'main.cpp', '-o', 'main'], dir, 6000);
+      const comp = await runCommandWithTimeout('g++', ['-O2', '-std=c++17', 'main.cpp', '-o', NATIVE_BIN_NAME], dir, 6000);
       const compileTimeMs = Date.now() - compStart;
       if (comp.code !== 0) {
         const d = parseGccDiagnostic(comp.stderr, 'main.cpp');
         return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'G++ C++17 Native Compiler', compileTimeMs };
       }
       const runStart = Date.now();
-      const run = await runCommandWithTimeout('./main', [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
       const execMs = Math.max(1, Date.now() - runStart);
       const telemetry = buildTelemetrySnapshot({
         executionTimeMs: execMs,
@@ -1250,9 +1255,13 @@ static long __pmReadProcMemoryKb(void) {
   }
   if (hwm > 0) return hwm;
   if (rss > 0) return rss;
+#ifndef _WIN32
   struct rusage __pmRu;
   getrusage(RUSAGE_SELF, &__pmRu);
   return __pmRu.ru_maxrss > 0 ? __pmRu.ru_maxrss : 3200;
+#else
+  return 3200;
+#endif
 }
 int main() {
   auto __pmT0 = std::chrono::steady_clock::now();
@@ -1267,7 +1276,7 @@ ${hasClassSolution ? '  Solution __sol;\n' : ''}${caseBlocks}
 
       fs.writeFileSync(path.join(dir, 'main.cpp'), cppSource, 'utf-8');
       const compileStart = Date.now();
-      const comp = await runCommandWithTimeout('g++', ['-O2', '-std=c++17', 'main.cpp', '-o', 'main'], dir, 7000);
+      const comp = await runCommandWithTimeout('g++', ['-O2', '-std=c++17', 'main.cpp', '-o', NATIVE_BIN_NAME], dir, 7000);
       const compileTimeMs = Date.now() - compileStart;
       if (comp.code !== 0) {
         const d = parseGccDiagnostic(comp.stderr, 'solution.cpp');
@@ -1294,7 +1303,7 @@ ${hasClassSolution ? '  Solution __sol;\n' : ''}${caseBlocks}
       }
 
       const runStart = Date.now();
-      const run = await runCommandWithTimeout('./main', [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
       const runWallMs = Math.max(1, Date.now() - runStart);
       const { cleanStdout, execMs, peakMemoryKb } = extractRunnerMetrics(run.stdout, runWallMs, 3200);
       const telemetry = buildTelemetrySnapshot({
@@ -1562,9 +1571,13 @@ static long __pmReadProcMemoryKb(void) {
   }
   if (hwm > 0) return hwm;
   if (rss > 0) return rss;
+#ifndef _WIN32
   struct rusage __pmRu;
   getrusage(RUSAGE_SELF, &__pmRu);
   return __pmRu.ru_maxrss > 0 ? __pmRu.ru_maxrss : 2400;
+#else
+  return 2400;
+#endif
 }
 int main(void) {
   struct timespec __pmT0, __pmT1;
@@ -1580,7 +1593,7 @@ ${caseBlocks}
 
       fs.writeFileSync(path.join(dir, 'main.c'), cSource, 'utf-8');
       const compileStart = Date.now();
-      const comp = await runCommandWithTimeout('gcc', ['-O2', '-std=c11', 'main.c', '-lm', '-o', 'main'], dir, 6000);
+      const comp = await runCommandWithTimeout('gcc', ['-O2', '-std=c11', 'main.c', '-lm', '-o', NATIVE_BIN_NAME], dir, 6000);
       const compileTimeMs = Date.now() - compileStart;
       if (comp.code !== 0) {
         const d = parseGccDiagnostic(comp.stderr, 'solution.c');
@@ -1607,7 +1620,7 @@ ${caseBlocks}
       }
 
       const runStart = Date.now();
-      const run = await runCommandWithTimeout('./main', [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
       const runWallMs = Math.max(1, Date.now() - runStart);
       const { cleanStdout, execMs, peakMemoryKb } = extractRunnerMetrics(run.stdout, runWallMs, 2400);
       const telemetry = buildTelemetrySnapshot({

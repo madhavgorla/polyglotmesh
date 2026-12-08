@@ -2,11 +2,11 @@ import vm from 'vm';
 import {
   analyzeStaticComplexity,
   buildTelemetrySnapshot,
-  CompiledJudgeResult,
-  ExecutionTelemetryPayload,
-  ParamTypeSpec,
-  PolyglotJudgeCase
-} from './serverPolyglot';
+  type CompiledJudgeResult,
+  type ExecutionTelemetryPayload,
+  type ParamTypeSpec,
+  type PolyglotJudgeCase
+} from './serverPolyglot.ts';
 
 const JAVA_PRIMITIVE_OR_BUILTIN_TYPES = [
   'boolean',

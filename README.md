@@ -83,20 +83,26 @@ polyglotmesh/
 
 ---
 
-## 3. Prerequisites & Setup (Windows PowerShell)
+## 3. Prerequisites & Setup (Windows / macOS / Linux)
 
 ### Requirements
-- **Java 21** (GraalVM Community JDK 21 recommended: `ghcr.io/graalvm/jdk-community:21`)
-- **Maven 3.9+**
-- **Node.js 20+** and `npm`
-- **Docker Desktop** (for PostgreSQL 16 and hardened container execution)
+- **Node.js 20+** and `npm` (Node.js 22.18+ required if running `npm start` directly via `node server.ts`)
+- **Python 3** (`python3` or `python` in `PATH`) for Python execution, step debugging, and judging
+- **Optional Compilers**: OpenJDK 17 (`javac`/`java`), `gcc`, and `g++` for native Java/C/C++ judging (TypeScript & JavaScript run out-of-the-box via Node VM + `esbuild`, and Java falls back safely if `javac` is absent)
+- **Docker Desktop** & **Maven 3.9+** (optional, only for running PostgreSQL 16 + the Spring WebFlux backend container)
 
-### Option A: Run Preview Full-Stack IDE Locally (Port 3000)
+### Option A: Run Full-Stack IDE Locally (Recommended, Port 3000)
 ```powershell
 npm install
 npm run dev
 ```
 Open `http://localhost:3000` in your browser.
+
+To test the production bundle locally (Node 22.18+):
+```powershell
+npm run build
+npm start
+```
 
 ### Option B: Run PostgreSQL + Java 21 Spring WebFlux Backend via Docker Compose
 ```powershell
