@@ -12,6 +12,7 @@ import {
   Timer,
   BookOpen,
   User,
+  Shuffle,
 } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
@@ -70,6 +71,7 @@ interface ProblemsExplorerViewProps {
   latestMockOAResult?: CompletedMockOARecord | null;
   onStartMockOA?: (preset: MockOAPreset, problems: AlgorithmProblem[]) => void;
   onDismissMockOAResult?: () => void;
+  onOpenRandomStudio?: () => void;
 }
 
 const DIFFICULTY_META: Record<
@@ -151,6 +153,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   latestMockOAResult = null,
   onStartMockOA,
   onDismissMockOAResult,
+  onOpenRandomStudio,
 }) => {
   const [selectedTopic, setSelectedTopic] = useState<string>(initialTopicFilter || 'All');
   const [selectedWeek, setSelectedWeek] = useState<string>('all');
@@ -283,6 +286,17 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               <Grid2X2 className="w-4 h-4 text-neutral-200 shrink-0" />
               {sidebarOpen && <span className="whitespace-nowrap">Solve problems</span>}
             </button>
+
+            {onOpenRandomStudio && (
+              <button
+                type="button"
+                onClick={onOpenRandomStudio}
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/50 transition-colors"
+              >
+                <Shuffle className="w-4 h-4 text-violet-400 shrink-0" />
+                {sidebarOpen && <span className="whitespace-nowrap">Random Studio</span>}
+              </button>
+            )}
 
             <button
               type="button"

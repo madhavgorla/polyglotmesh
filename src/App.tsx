@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { VisualiserWorkspaceView } from './components/VisualiserWorkspaceView';
 import { ProblemsExplorerView, ExplorerTab } from './components/visualizer/ProblemsExplorerView';
 import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
+import { RandomProblemStudioView } from './components/visualizer/RandomProblemStudioView';
 import { CommandPalette } from './components/visualizer/CommandPalette';
 import { ALGORITHM_PROBLEMS, AlgorithmProblem } from './data/visualizerProblems';
+import { GeneratedRandomProblem } from './utils/randomProblemGenerator';
 import { getDailyChallengeProblem } from './data/problemInsights';
 import { BTechTrack } from './data/btechTracks';
 import { GoodieOrderRecord } from './data/goodiesCatalog';
@@ -47,7 +49,7 @@ import {
 import { CoinToast } from './components/visualizer/CoinToast';
 import { BadgeToast } from './components/visualizer/BadgeToast';
 
-type AppMode = 'home' | 'problems' | 'solve';
+type AppMode = 'home' | 'problems' | 'solve' | 'random-studio';
 
 const SOLVED_IDS_STORAGE_KEY = 'polyglotmesh_solved_ids_v1';
 const SOLVE_TIMESTAMPS_STORAGE_KEY = 'polyglotmesh_solve_timestamps_v1';
@@ -83,6 +85,7 @@ export default function App() {
   const [appMode, setAppMode] = useState<AppMode>('home');
   const [selectedProblem, setSelectedProblem] = useState<AlgorithmProblem>(ALGORITHM_PROBLEMS[0]);
   const [solverLang, setSolverLang] = useState<SolverLanguage>('python');
+  const [studioExecMode, setStudioExecMode] = useState<'judge' | 'console'>('judge');
   const [solverInitialTab, setSolverInitialTab] = useState<'description' | 'visualiser'>('description');
   const [solvedIds, setSolvedIds] = useState<string[]>(readStoredSolvedIds);
   const [solveTimestamps, setSolveTimestamps] = useState<Record<string, string>>(readStoredTimestamps);
@@ -306,6 +309,30 @@ export default function App() {
     openProblemInSolver(random, solverLang);
   };
 
+  const openRandomStudio = (mode: 'judge' | 'console' = 'judge') => {
+    setStudioExecMode(mode);
+    setAppMode('random-studio');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleRandomStudioSolved = (randProblem: GeneratedRandomProblem) => {
+    const pseudoProblem = {
+      id: randProblem.id,
+      title: randProblem.title,
+      difficulty: randProblem.difficulty,
+    } as AlgorithmProblem;
+
+    const { nextState, awarded } = awardProblemSolveCoins(coinState, pseudoProblem, false);
+    if (awarded) {
+      saveCoinState(nextState);
+      setCoinState(nextState);
+      setCoinToast(awarded);
+    }
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    setStoredStreakDates((prev) => (prev.includes(todayKey) ? prev : [...prev, todayKey]));
+  };
+
   const renderCommandPalette = () => (
     <CommandPalette
       isOpen={commandPaletteOpen}
@@ -323,6 +350,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }}
       onOpenRandomUnsolved={tryRandomProblem}
+      onOpenRandomStudio={() => openRandomStudio('judge')}
     />
   );
 
@@ -450,7 +478,7 @@ export default function App() {
       return;
     }
     if (track.actionType === 'solve-main') {
-      openProblemInSolver(ALGORITHM_PROBLEMS[0], 'cpp', 'description');
+      openRandomStudio('console');
       return;
     }
     setPresetTopic(track.filterTopic || 'All');
@@ -513,10 +541,47 @@ export default function App() {
           latestMockOAResult={latestMockOAResult}
           onStartMockOA={startMockOASession}
           onDismissMockOAResult={() => setLatestMockOAResult(null)}
+          onOpenRandomStudio={() => openRandomStudio('judge')}
           onGoHome={() => {
             setAppMode('home');
             window.scrollTo({ top: 0, behavior: 'instant' });
           }}
+        />
+      </>
+    );
+  }
+
+  // Mode 4: Dedicated Random Problem Studio IDE (All 6 Languages + Visualiser + Debugger)
+  if (appMode === 'random-studio') {
+    return (
+      <>
+        {renderCommandPalette()}
+        <CoinToast transaction={coinToast} onDismiss={() => setCoinToast(null)} />
+        <BadgeToast
+          badge={badgeToast}
+          onDismiss={() => setBadgeToast(null)}
+          onOpenProfile={openProfileView}
+        />
+        <RandomProblemStudioView
+          initialLanguage={solverLang}
+          initialExecMode={studioExecMode}
+          dailyStreak={dailyStreak}
+          coinState={coinState}
+          onClaimDailyLogin={handleClaimDailyLogin}
+          onOpenProblems={() => {
+            setExplorerTab('problems');
+            setAppMode('problems');
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onOpenLeaderboard={openLeaderboardView}
+          onOpenGoodies={openGoodiesView}
+          onOpenProfile={openProfileView}
+          onGoHome={() => {
+            setAppMode('home');
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onRandomSolved={handleRandomStudioSolved}
         />
       </>
     );
@@ -595,7 +660,7 @@ export default function App() {
             PolyglotMesh
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-neutral-400">
+          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-neutral-400">
             <button
               type="button"
               onClick={() => scrollToSection('two-sum-section')}
@@ -614,6 +679,13 @@ export default function App() {
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               Problems
+            </button>
+            <button
+              type="button"
+              onClick={() => openRandomStudio('judge')}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Random Studio
             </button>
             <button
               type="button"
@@ -658,6 +730,7 @@ export default function App() {
       <main className="flex-1">
         <VisualiserWorkspaceView
           onTryRandomProblem={tryRandomProblem}
+          onOpenRandomStudio={() => openRandomStudio('judge')}
           onExploreProblems={() => {
             setPresetTopic('All');
             setPresetDifficulty('all');

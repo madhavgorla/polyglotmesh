@@ -9,6 +9,7 @@ import { SolverLanguage, SupportedLanguage } from '../types';
 
 interface VisualiserWorkspaceViewProps {
   onTryRandomProblem: () => void;
+  onOpenRandomStudio?: () => void;
   onExploreProblems: () => void;
   onOpenGoodies: () => void;
   onOpenLeaderboard: () => void;
@@ -37,6 +38,7 @@ const LCA_PREVIEW_LINES = [
 
 export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = ({
   onTryRandomProblem,
+  onOpenRandomStudio,
   onExploreProblems,
   onOpenGoodies,
   onSelectTrack,
@@ -108,6 +110,15 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
             >
               Try a random problem
             </button>
+            {onOpenRandomStudio && (
+              <button
+                type="button"
+                onClick={onOpenRandomStudio}
+                className="px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-emerald-300 border border-emerald-500/40 font-medium text-sm transition-colors whitespace-nowrap shrink-0"
+              >
+                Random Studio IDE
+              </button>
+            )}
           </div>
         </div>
 

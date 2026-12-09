@@ -14,10 +14,16 @@ import {
   auditExtraLanguageSecurity,
   buildTelemetrySnapshot,
   checkPolyglotSyntax,
+  debugNativeCOrCpp,
   executeStandaloneNativeScript,
   judgeCompiledLanguage,
   transpileTypeScript
 } from './serverPolyglot.ts';
+import {
+  JAVA_RUNTIME_PREAMBLE,
+  buildJavaWrappedJs,
+  checkJavaFallbackSyntax
+} from './serverJavaFallback.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -635,7 +641,7 @@ function instrumentJavaScriptForDebug(code: string): string {
 
       for (const stmt of block.body || []) {
         const line = stmt.loc?.start?.line || 1;
-        if (stmt.type === 'FunctionDeclaration') {
+        if (stmt.type === 'FunctionDeclaration' || stmt.type === 'ClassDeclaration') {
           instrumentNode(stmt, localVars, currentFn);
           continue;
         }
@@ -683,7 +689,7 @@ function instrumentJavaScriptForDebug(code: string): string {
       const snap = buildSnapshotFnExpr(topVars);
       for (const stmt of node.body || []) {
         const line = stmt.loc?.start?.line || 1;
-        if (stmt.type === 'FunctionDeclaration') {
+        if (stmt.type === 'FunctionDeclaration' || stmt.type === 'ClassDeclaration') {
           instrumentNode(stmt, topVars, fnName);
           continue;
         }
@@ -700,6 +706,20 @@ function instrumentJavaScriptForDebug(code: string): string {
             end: stmt.end,
             text: ` __trace(${endLine}, ${JSON.stringify(fnName)}, ${snap}, true);`
           });
+        }
+      }
+      return;
+    }
+
+    if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
+      const clsName = node.id?.name || 'Class';
+      for (const member of node.body?.body || []) {
+        if (member.type === 'MethodDefinition' && member.value?.body?.type === 'BlockStatement') {
+          const mName = member.key?.name || 'method';
+          const fullName = clsName === 'Main' && mName === 'main' ? 'main' : `${clsName}.${mName}`;
+          const paramSet = new Set<string>();
+          member.value.params?.forEach((p: any) => collectPatternNames(p, paramSet));
+          instrumentBlock(member.value.body, Array.from(paramSet), fullName, true);
         }
       }
       return;
@@ -796,7 +816,8 @@ function instrumentJavaScriptForDebug(code: string): string {
 // REST Endpoint: POST /api/debug (Complete Line-by-Line Code Debugger)
 app.post('/api/debug', async (req: Request, res: Response) => {
   const startTime = Date.now();
-  const { language, code, timeoutMs = 3000 } = req.body || {};
+  const { language, code, timeoutMs = 3000, stdin = '' } = req.body || {};
+  const stdinText = typeof stdin === 'string' ? stdin : '';
 
   if (!language || typeof language !== 'string') {
     return res.status(400).json({
@@ -870,26 +891,12 @@ app.post('/api/debug', async (req: Request, res: Response) => {
     }
   }
 
-  if (normalizedLang === 'java' || normalizedLang === 'c' || normalizedLang === 'cpp') {
-    const engineName =
-      normalizedLang === 'java'
-        ? HAS_NATIVE_JAVA
-          ? 'OpenJDK 17 JVM'
-          : 'Java Sandbox Runtime (GraalVM Compatible)'
-        : normalizedLang === 'cpp'
-        ? 'G++ C++17 Native Binary'
-        : 'GCC C11 Native Binary';
-    const isRuntimeAvailable =
-      normalizedLang === 'java'
-        ? EXTRA_RUNTIMES.java
-        : normalizedLang === 'cpp'
-        ? EXTRA_RUNTIMES.cpp
-        : EXTRA_RUNTIMES.c;
+  if (normalizedLang === 'c' || normalizedLang === 'cpp') {
+    const isRuntimeAvailable = normalizedLang === 'cpp' ? EXTRA_RUNTIMES.cpp : EXTRA_RUNTIMES.c;
+    const engineName = normalizedLang === 'cpp' ? 'G++ C++17 Native Binary' : 'GCC C11 Native Binary';
     if (!isRuntimeAvailable) {
       const msg =
-        normalizedLang === 'java'
-          ? 'Java JDK (javac/java) is unavailable in this environment.'
-          : normalizedLang === 'cpp'
+        normalizedLang === 'cpp'
           ? 'G++ (C++17) compiler is unavailable in this environment.'
           : 'GCC (C11) compiler is unavailable in this environment.';
       return res.json({
@@ -915,19 +922,27 @@ app.post('/api/debug', async (req: Request, res: Response) => {
         engine: engineName
       });
     }
-    const syntax = await checkPolyglotSyntax(normalizedLang, code);
+    const cDbg = await debugNativeCOrCpp(normalizedLang, code, deadline, stdinText);
+    return res.json(cDbg);
+  }
+
+  if (normalizedLang === 'java') {
+    const engineName = HAS_NATIVE_JAVA
+      ? 'OpenJDK 21 Trace (GraalVM Compatible)'
+      : 'Java Sandbox Trace (GraalVM Compatible)';
+    const syntax = checkJavaFallbackSyntax(code);
     if (!syntax.valid && syntax.errors.length > 0) {
       const err = syntax.errors[0];
       const elapsed = Math.max(1, Date.now() - startTime);
       const telemetry = buildTelemetrySnapshot({
         executionTimeMs: elapsed,
-        peakMemoryKb: 1,
+        peakMemoryKb: 128,
         timeoutLimitMs: deadline,
         engine: engineName
       });
       return res.json({
         success: false,
-        language: normalizedLang,
+        language: 'java',
         steps: [
           {
             step: 1,
@@ -952,70 +967,229 @@ app.post('/api/debug', async (req: Request, res: Response) => {
       });
     }
 
-    const hasMain =
-      normalizedLang === 'java'
-        ? /\bpublic\s+static\s+void\s+main\s*\(/.test(code)
-        : /\bint\s+main\s*\(/.test(code);
-    if (hasMain) {
-      const execRes = await executeStandaloneNativeScript(normalizedLang, code, deadline);
-      return res.json({
-        success: execRes.success,
-        language: normalizedLang,
-        steps: [
-          {
-            step: 1,
-            line: 1,
-            event: execRes.success ? 'complete' : 'exception',
-            functionName: 'main',
-            locals: { runtime: execRes.engine },
-            stack: [{ functionName: 'main', line: 1, locals: { runtime: execRes.engine } }],
-            stdout: execRes.output,
-            error: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
-            caption: execRes.error || `${execRes.engine} execution finished`
+    const wrappedJavaJs = buildJavaWrappedJs(code);
+    try {
+      const instrumentedJava = instrumentJavaScriptForDebug(wrappedJavaJs);
+      const steps: any[] = [];
+      const callStack: Array<{ functionName: string; line: number; locals: Record<string, any> }> = [
+        { functionName: 'Main', line: 1, locals: {} }
+      ];
+      let lastLine = 1;
+      let truncated = false;
+      const MAX_STEPS = 350;
+
+      const safeJavaVal = (val: any, depth = 0): any => {
+        if (val === null || val === undefined) return null;
+        if (typeof val === 'boolean' || typeof val === 'number' || typeof val === 'string') return val;
+        if (typeof val === 'function') return '[Method]';
+        if (depth >= 3) return '[Object]';
+        if (Array.isArray(val)) return val.slice(0, 60).map((v) => safeJavaVal(v, depth + 1));
+        if (val instanceof Set) return Array.from(val).slice(0, 60).map((v) => safeJavaVal(v, depth + 1));
+        if (val instanceof Map) {
+          const out: Record<string, any> = {};
+          let count = 0;
+          for (const [k, v] of val.entries()) {
+            if (count++ >= 40) break;
+            out[String(k)] = safeJavaVal(v, depth + 1);
           }
-        ],
-        syntaxError: null,
-        runtimeError: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
-        finalOutput: execRes.output,
-        executionTimeMs: execRes.executionTimeMs,
-        memoryUsedMb: execRes.memoryUsedMb,
-        peakMemoryKb: execRes.peakMemoryKb,
-        engine: execRes.engine,
-        telemetry: execRes.telemetry
+          return out;
+        }
+        if (typeof val === 'object') {
+          if (typeof val._chars !== 'undefined' && Array.isArray(val._chars)) {
+            return val._chars.join('');
+          }
+          const out: Record<string, any> = {};
+          for (const k of Object.keys(val).slice(0, 30)) {
+            out[k] = safeJavaVal(val[k], depth + 1);
+          }
+          return out;
+        }
+        return String(val);
+      };
+
+      const sandbox: Record<string, any> = {
+        __pmStdinText: stdinText,
+        __safeVal: safeJavaVal
+      };
+
+      const getOutText = () =>
+        Array.isArray(sandbox.__pmOutBuf) ? sandbox.__pmOutBuf.join('\n') : '';
+
+      const pushJavaStep = (
+        line: number,
+        event: 'line' | 'call' | 'return' | 'exception',
+        fnName: string,
+        locals: Record<string, any>,
+        caption: string,
+        returnValue?: any,
+        errorObj?: any
+      ) => {
+        if (steps.length >= MAX_STEPS) {
+          truncated = true;
+          throw new Error('__TRACE_LIMIT__');
+        }
+        lastLine = line;
+        if (callStack.length > 0) {
+          callStack[callStack.length - 1] = { functionName: fnName, line, locals };
+        }
+        const prev = steps[steps.length - 1];
+        const ser = JSON.stringify(locals);
+        const outNow = getOutText();
+        if (
+          prev &&
+          prev.line === line &&
+          prev.event === event &&
+          prev.functionName === fnName &&
+          JSON.stringify(prev.locals) === ser &&
+          prev.stdout === outNow &&
+          !errorObj &&
+          returnValue === undefined
+        ) {
+          return;
+        }
+        steps.push({
+          step: steps.length + 1,
+          line,
+          event,
+          functionName: fnName,
+          locals,
+          stack: callStack.map((f) => ({ ...f, locals: { ...f.locals } })),
+          ...(returnValue !== undefined ? { returnValue } : {}),
+          stdout: outNow,
+          error: errorObj || null,
+          caption
+        });
+      };
+
+      sandbox.__enter = (line: number, fnName: string, snapFn: () => Record<string, any>) => {
+        const locals = snapFn();
+        callStack.push({ functionName: fnName, line, locals });
+        pushJavaStep(line, 'call', fnName, locals, `Enter ${fnName}()`);
+      };
+      sandbox.__exit = () => {
+        if (callStack.length > 1) callStack.pop();
+      };
+      sandbox.__trace = (line: number, fnName: string, snapFn: () => Record<string, any>, isPost = false) => {
+        const locals = snapFn();
+        pushJavaStep(
+          line,
+          'line',
+          fnName,
+          locals,
+          isPost ? `Updated state after line ${line}` : `Executing line ${line} in ${fnName}`
+        );
+      };
+      sandbox.__ret = (line: number, fnName: string, snapFn: () => Record<string, any>, val: any) => {
+        const locals = snapFn();
+        const safeRet = safeJavaVal(val);
+        pushJavaStep(line, 'return', fnName, locals, `Return ${JSON.stringify(safeRet)} from ${fnName}`, safeRet);
+        return val;
+      };
+
+      const ctx = vm.createContext(sandbox);
+      const preambleScript = new vm.Script(JAVA_RUNTIME_PREAMBLE, { filename: 'JavaRuntime.js' });
+      const userScript = new vm.Script(instrumentedJava, { filename: 'Main.java' });
+      const memBefore = process.memoryUsage();
+      const execStartNs = process.hrtime.bigint();
+      try {
+        preambleScript.runInContext(ctx, { timeout: deadline, breakOnSigint: true });
+        userScript.runInContext(ctx, { timeout: deadline, breakOnSigint: true });
+      } catch (runErr: any) {
+        if (runErr?.message !== '__TRACE_LIMIT__') {
+          const execMs = Math.max(1, Number(process.hrtime.bigint() - execStartNs) / 1e6);
+          const telemetry = buildTelemetrySnapshot({
+            executionTimeMs: execMs,
+            peakMemoryKb: 256,
+            memoryLimitMb: 128,
+            timeoutLimitMs: deadline,
+            engine: engineName
+          });
+          const errObj = { type: 'RuntimeError', message: runErr?.message || 'Java runtime error', line: lastLine };
+          const cur = callStack[callStack.length - 1] || { functionName: 'main', locals: {} };
+          steps.push({
+            step: steps.length + 1,
+            line: lastLine,
+            event: 'exception',
+            functionName: cur.functionName,
+            locals: cur.locals,
+            stack: callStack.map((f) => ({ ...f })),
+            stdout: getOutText(),
+            error: errObj,
+            caption: `${errObj.type} at line ${lastLine}: ${errObj.message}`
+          });
+          return res.json({
+            success: false,
+            language: 'java',
+            steps,
+            syntaxError: null,
+            runtimeError: errObj,
+            finalOutput: getOutText(),
+            executionTimeMs: telemetry.executionTimeMs,
+            memoryUsedMb: telemetry.memoryUsedMb,
+            peakMemoryKb: telemetry.peakMemoryKb,
+            engine: engineName,
+            telemetry,
+            truncated
+          });
+        }
+      }
+
+      const execMs = Math.max(1, Number(process.hrtime.bigint() - execStartNs) / 1e6);
+      const memAfter = process.memoryUsage();
+      const deltaKb = Math.max(256, Math.round(Math.max(memAfter.heapUsed - memBefore.heapUsed, memAfter.heapUsed * 0.04) / 1024));
+      const telemetry = buildTelemetrySnapshot({
+        executionTimeMs: execMs,
+        peakMemoryKb: deltaKb,
+        memoryLimitMb: 128,
+        timeoutLimitMs: deadline,
+        engine: engineName
       });
+
+      if (steps.length > 0) {
+        return res.json({
+          success: true,
+          language: 'java',
+          steps,
+          syntaxError: null,
+          runtimeError: null,
+          finalOutput: getOutText(),
+          executionTimeMs: telemetry.executionTimeMs,
+          memoryUsedMb: telemetry.memoryUsedMb,
+          peakMemoryKb: telemetry.peakMemoryKb,
+          engine: engineName,
+          telemetry,
+          truncated
+        });
+      }
+    } catch {
+      // Fall through to native / sandbox execution if Java AST trace cannot wrap a pattern
     }
 
-    const elapsed = Math.max(1, Date.now() - startTime);
-    const telemetry = buildTelemetrySnapshot({
-      executionTimeMs: elapsed,
-      peakMemoryKb: 64,
-      timeoutLimitMs: deadline,
-      engine: engineName
-    });
+    const execRes = await executeStandaloneNativeScript('java', code, deadline, stdinText);
     return res.json({
-      success: true,
-      language: normalizedLang,
+      success: execRes.success,
+      language: 'java',
       steps: [
         {
           step: 1,
           line: 1,
-          event: 'complete',
-          functionName: 'Solution',
-          locals: { status: 'Compiled cleanly (0 errors)' },
-          stack: [{ functionName: 'Solution', line: 1, locals: { status: 'Compiled cleanly' } }],
-          stdout: '',
-          error: null,
-          caption: 'Compilation passed — use Run or Submit to execute against testcases'
+          event: execRes.success ? 'complete' : 'exception',
+          functionName: 'main',
+          locals: { runtime: execRes.engine },
+          stack: [{ functionName: 'main', line: 1, locals: { runtime: execRes.engine } }],
+          stdout: execRes.output,
+          error: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
+          caption: execRes.error || `${execRes.engine} execution finished`
         }
       ],
       syntaxError: null,
-      runtimeError: null,
-      finalOutput: '',
-      executionTimeMs: elapsed,
-      memoryUsedMb: telemetry.memoryUsedMb,
-      peakMemoryKb: telemetry.peakMemoryKb,
-      engine: engineName,
-      telemetry
+      runtimeError: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
+      finalOutput: execRes.output,
+      executionTimeMs: execRes.executionTimeMs,
+      memoryUsedMb: execRes.memoryUsedMb,
+      peakMemoryKb: execRes.peakMemoryKb,
+      engine: execRes.engine,
+      telemetry: execRes.telemetry
     });
   }
 
@@ -1170,7 +1344,14 @@ app.post('/api/debug', async (req: Request, res: Response) => {
         });
       };
 
+      const stdinLines = stdinText.split(/\r?\n/);
+      let stdinCursor = 0;
+      const readLineHelper = () => (stdinCursor < stdinLines.length ? stdinLines[stdinCursor++] : '');
       const sandbox: Record<string, any> = {
+        __stdin: stdinText,
+        readline: readLineHelper,
+        readInput: () => stdinText,
+        prompt: readLineHelper,
         console: {
           log: (...args: any[]) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
           error: (...args: any[]) => logs.push('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
@@ -1429,7 +1610,9 @@ def __array_to_tree_node(arr):
         idx += 1
     return root
 
-user_code = sys.stdin.read()
+__pm_payload = json.loads(sys.stdin.read())
+user_code = __pm_payload.get("code", "")
+sys.stdin = io.StringIO(__pm_payload.get("stdin", ""))
 
 try:
     ast.parse(user_code)
@@ -1694,7 +1877,7 @@ print(json.dumps({
     stderr += chunk.toString();
   });
 
-  py.stdin.write(code);
+  py.stdin.write(JSON.stringify({ code, stdin: stdinText }));
   py.stdin.end();
 
   py.on('close', () => {
@@ -1762,7 +1945,8 @@ print(json.dumps({
 app.post('/api/execute', async (req: Request, res: Response) => {
   const startTime = Date.now();
   const executionId = 'exec-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-  const { language, code, timeoutMs = 3000 } = req.body || {};
+  const { language, code, timeoutMs = 3000, stdin = '' } = req.body || {};
+  const stdinText = typeof stdin === 'string' ? stdin : '';
 
   if (!language || typeof language !== 'string') {
     return res.status(400).json({
@@ -1895,7 +2079,7 @@ app.post('/api/execute', async (req: Request, res: Response) => {
     }
 
     if (normalizedLang === 'java' || normalizedLang === 'c' || normalizedLang === 'cpp') {
-      const execRes = await executeStandaloneNativeScript(normalizedLang, code, deadline);
+      const execRes = await executeStandaloneNativeScript(normalizedLang, code, deadline, stdinText);
       const execMs = execRes.executionTimeMs || Math.max(1, Date.now() - startTime);
       recordHistory(
         executionId,
@@ -1948,7 +2132,14 @@ app.post('/api/execute', async (req: Request, res: Response) => {
 
     if (normalizedLang === 'javascript' || normalizedLang === 'typescript') {
       const logs: string[] = [];
+      const stdinLines = stdinText.split(/\r?\n/);
+      let stdinCursor = 0;
+      const readLineHelper = () => (stdinCursor < stdinLines.length ? stdinLines[stdinCursor++] : '');
       const sandbox = {
+        __stdin: stdinText,
+        readline: readLineHelper,
+        readInput: () => stdinText,
+        prompt: readLineHelper,
         console: {
           log: (...args: any[]) => logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
           error: (...args: any[]) => logs.push('[ERROR] ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
@@ -2147,6 +2338,12 @@ if __err_code != 0:
           PYTHONDONTWRITEBYTECODE: '1'
         }
       });
+      try {
+        if (stdinText) pyProcess.stdin.write(stdinText);
+        pyProcess.stdin.end();
+      } catch {
+        // Ignore stdin error
+      }
 
       let stdoutData = '';
       let stderrData = '';

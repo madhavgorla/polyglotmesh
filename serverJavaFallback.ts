@@ -446,7 +446,8 @@ export function transpileJavaToJs(javaCode: string): string {
   return unmaskLiterals(code, store);
 }
 
-const JAVA_RUNTIME_PREAMBLE = `
+export const JAVA_RUNTIME_PREAMBLE = `
+var __pmStdinText = typeof __pmStdinText === 'string' ? __pmStdinText : '';
 var __pmOutBuf = [];
 var __pmOut = {
   println: (...args) => __pmOutBuf.push(args.map((a) => __pmPrintVal(a)).join(' ')),
@@ -464,6 +465,28 @@ var __pmOut = {
     __pmOut.print(formatted);
   }
 };
+var System = { in: '__pmStdin__', out: __pmOut, err: __pmOut };
+class Scanner {
+  constructor(src) {
+    const raw = typeof src === 'string' && src !== '__pmStdin__' ? src : String(__pmStdinText || '');
+    this._raw = raw;
+    this._tokens = raw.trim() ? raw.trim().split(/\\s+/) : [];
+    this._lines = raw.split(/\\r?\\n/);
+    this._idx = 0;
+    this._lineIdx = 0;
+  }
+  hasNext() { return this._idx < this._tokens.length; }
+  hasNextInt() { return this.hasNext() && /^-?\\d+$/.test(this._tokens[this._idx]); }
+  next() { return this.hasNext() ? this._tokens[this._idx++] : ''; }
+  nextInt() { return parseInt(this.next() || '0', 10); }
+  nextLong() { return parseInt(this.next() || '0', 10); }
+  nextDouble() { return parseFloat(this.next() || '0'); }
+  nextLine() {
+    if (this._lineIdx < this._lines.length) return this._lines[this._lineIdx++];
+    return '';
+  }
+  close() {}
+}
 
 function __pmPrintVal(v) {
   if (v === null || v === undefined) return 'null';
@@ -904,9 +927,20 @@ export function checkJavaFallbackSyntax(javaCode: string): {
   }
 }
 
+export function buildJavaWrappedJs(code: string): string {
+  const jsCode = transpileJavaToJs(code);
+  const classMatch = code.match(/\bclass\s+([A-Za-z_][A-Za-z0-9_]*)/);
+  const mainClass = classMatch ? classMatch[1] : 'Main';
+  const hasMain = /\bpublic\s+static\s+void\s+main\s*\(/.test(code);
+  return hasMain
+    ? `${jsCode}\nif (typeof ${mainClass} !== 'undefined' && typeof ${mainClass}.main === 'function') { ${mainClass}.main([]); }\n`
+    : `function __pmUserMain() {\n${jsCode}\n}\n__pmUserMain();`;
+}
+
 export async function executeJavaFallbackScript(
   code: string,
-  timeoutMs: number
+  timeoutMs: number,
+  stdinText = ''
 ): Promise<{
   success: boolean;
   output: string;
@@ -946,15 +980,11 @@ export async function executeJavaFallbackScript(
     };
   }
 
-  const jsCode = transpileJavaToJs(code);
-  const classMatch = code.match(/\bclass\s+([A-Za-z_][A-Za-z0-9_]*)/);
-  const mainClass = classMatch ? classMatch[1] : 'Main';
-  const hasMain = /\bpublic\s+static\s+void\s+main\s*\(/.test(code);
-  const wrapped = hasMain
-    ? `${jsCode}\nif (typeof ${mainClass} !== 'undefined' && typeof ${mainClass}.main === 'function') { ${mainClass}.main([]); }\n`
-    : `function __pmUserMain() {\n${jsCode}\n}\n__pmUserMain();`;
+  const wrapped = buildJavaWrappedJs(code);
 
-  const sandbox: Record<string, any> = {};
+  const sandbox: Record<string, any> = {
+    __pmStdinText: String(stdinText || '')
+  };
   const ctx = vm.createContext(sandbox);
   const memBefore = process.memoryUsage();
   const evalStartNs = process.hrtime.bigint();

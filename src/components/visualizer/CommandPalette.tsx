@@ -12,6 +12,7 @@ interface CommandPaletteProps {
   onOpenProblems: () => void;
   onGoHome: () => void;
   onOpenRandomUnsolved: () => void;
+  onOpenRandomStudio?: () => void;
 }
 
 interface PaletteActionItem {
@@ -34,7 +35,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectProblem,
   onOpenProblems,
   onGoHome,
-  onOpenRandomUnsolved
+  onOpenRandomUnsolved,
+  onOpenRandomStudio
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -93,6 +95,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }
       });
 
+      if (onOpenRandomStudio) {
+        results.push({
+          kind: 'action',
+          id: 'action-random-studio',
+          label: 'Open Random Coding Studio (6 Languages)',
+          sublabel: 'Random / freestyle problems with Python, JS, TS, Java, C, C++, Visualiser & Debugger',
+          onExecute: () => {
+            onOpenRandomStudio();
+            onClose();
+          }
+        });
+      }
+
       results.push({
         kind: 'action',
         id: 'action-home',
@@ -148,6 +163,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenProblems,
     onGoHome,
     onOpenRandomUnsolved,
+    onOpenRandomStudio,
     onClose
   ]);
 

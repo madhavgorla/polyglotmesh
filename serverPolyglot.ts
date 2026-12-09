@@ -260,7 +260,8 @@ function runCommandWithTimeout(
   cmd: string,
   args: string[],
   cwd: string,
-  timeoutMs: number
+  timeoutMs: number,
+  stdinText?: string
 ): Promise<{ code: number | null; signal: string | null; stdout: string; stderr: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
@@ -290,6 +291,15 @@ function runCommandWithTimeout(
       clearTimeout(timer);
       resolve({ code, signal, stdout, stderr, timedOut });
     });
+
+    try {
+      if (stdinText !== undefined && stdinText.length > 0) {
+        child.stdin.write(stdinText);
+      }
+      child.stdin.end();
+    } catch {
+      // Ignore stdin write error if process exited early
+    }
   });
 }
 
@@ -465,7 +475,8 @@ export async function checkPolyglotSyntax(
 export async function executeStandaloneNativeScript(
   lang: 'java' | 'c' | 'cpp',
   code: string,
-  timeoutMs: number
+  timeoutMs: number,
+  stdinText = ''
 ): Promise<{
   success: boolean;
   output: string;
@@ -492,7 +503,7 @@ export async function executeStandaloneNativeScript(
         return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'GCC C11 Native Compiler', compileTimeMs };
       }
       const runStart = Date.now();
-      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs, stdinText);
       const execMs = Math.max(1, Date.now() - runStart);
       const telemetry = buildTelemetrySnapshot({
         executionTimeMs: execMs,
@@ -546,7 +557,7 @@ export async function executeStandaloneNativeScript(
         return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'G++ C++17 Native Compiler', compileTimeMs };
       }
       const runStart = Date.now();
-      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs);
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs, stdinText);
       const execMs = Math.max(1, Date.now() - runStart);
       const telemetry = buildTelemetrySnapshot({
         executionTimeMs: execMs,
@@ -586,7 +597,7 @@ export async function executeStandaloneNativeScript(
   }
 
   if (!HAS_NATIVE_JAVA) {
-    return executeJavaFallbackScript(code, timeoutMs);
+    return executeJavaFallbackScript(code, timeoutMs, stdinText);
   }
   return withTempDir(async (dir) => {
     const classMatch = code.match(/\b(?:public\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/);
@@ -603,10 +614,10 @@ export async function executeStandaloneNativeScript(
     const compileTimeMs = Date.now() - compStart;
     if (comp.code !== 0) {
       const d = parseJavacDiagnostic(comp.stderr, fname, headerLines + (hasMain ? 0 : 2));
-      return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'OpenJDK 17 javac', compileTimeMs };
+      return { success: false, output: '', error: `CompileError (Line ${d.line}): ${d.message}`, engine: 'OpenJDK 21 javac', compileTimeMs };
     }
     const runStart = Date.now();
-    const run = await runCommandWithTimeout('java', ['-Xmx128m', hasMain ? mainClass : 'Main'], dir, timeoutMs);
+    const run = await runCommandWithTimeout('java', ['-Xmx128m', hasMain ? mainClass : 'Main'], dir, timeoutMs, stdinText);
     const execMs = Math.max(1, Date.now() - runStart);
     const telemetry = buildTelemetrySnapshot({
       executionTimeMs: execMs,
@@ -614,19 +625,19 @@ export async function executeStandaloneNativeScript(
       peakMemoryKb: 16384,
       memoryLimitMb: 128,
       timeoutLimitMs: timeoutMs,
-      engine: 'OpenJDK 17 JVM'
+      engine: 'OpenJDK 21 JVM'
     });
     if (run.timedOut) {
-      return { success: false, output: run.stdout, error: `Execution timed out (${timeoutMs}ms)`, engine: 'OpenJDK 17 JVM', executionTimeMs: timeoutMs, compileTimeMs, peakMemoryKb: telemetry.peakMemoryKb, memoryUsedMb: telemetry.memoryUsedMb, telemetry };
+      return { success: false, output: run.stdout, error: `Execution timed out (${timeoutMs}ms)`, engine: 'OpenJDK 21 JVM', executionTimeMs: timeoutMs, compileTimeMs, peakMemoryKb: telemetry.peakMemoryKb, memoryUsedMb: telemetry.memoryUsedMb, telemetry };
     }
     if (run.code !== 0) {
-      return { success: false, output: run.stdout, error: run.stderr.trim() || 'Java runtime error', engine: 'OpenJDK 17 JVM', executionTimeMs: execMs, compileTimeMs, peakMemoryKb: telemetry.peakMemoryKb, memoryUsedMb: telemetry.memoryUsedMb, telemetry };
+      return { success: false, output: run.stdout, error: run.stderr.trim() || 'Java runtime error', engine: 'OpenJDK 21 JVM', executionTimeMs: execMs, compileTimeMs, peakMemoryKb: telemetry.peakMemoryKb, memoryUsedMb: telemetry.memoryUsedMb, telemetry };
     }
     return {
       success: true,
       output: run.stdout.trimEnd() || '(Execution finished with no stdout output)',
       error: null,
-      engine: 'OpenJDK 17 JVM',
+      engine: 'OpenJDK 21 JVM',
       executionTimeMs: execMs,
       compileTimeMs,
       peakMemoryKb: telemetry.peakMemoryKb,
@@ -1981,3 +1992,588 @@ ${caseCalls}
     };
   });
 }
+
+function buildCppDebugTraceHeader(): string {
+  return `
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <map>
+#include <unordered_map>
+#include <set>
+#include <unordered_set>
+#include <algorithm>
+#include <cstdio>
+
+static int __pm_dbg_steps = 0;
+static const int __pm_dbg_max_steps = 250;
+static std::vector<std::pair<std::string, int>> __pm_dbg_stack;
+
+inline std::string __pm_dbg_esc(const std::string& s) {
+  std::string out = "\\"";
+  for (size_t i = 0; i < s.size() && i < 120; ++i) {
+    char c = s[i];
+    if (c == '\\\\') out += "\\\\\\\\";
+    else if (c == '\\"') out += "\\\\\\"";
+    else if (c == '\\n') out += "\\\\n";
+    else if (c == '\\r') out += "\\\\r";
+    else if (c == '\\t') out += "\\\\t";
+    else if ((unsigned char)c >= 32) out += c;
+  }
+  out += "\\"";
+  return out;
+}
+
+template <typename T>
+inline std::string __pm_dbg_j_impl(const T&, long) { return "\\"object\\""; }
+inline std::string __pm_dbg_j_impl(int v, int) { return std::to_string(v); }
+inline std::string __pm_dbg_j_impl(long v, int) { return std::to_string(v); }
+inline std::string __pm_dbg_j_impl(long long v, int) { return std::to_string(v); }
+inline std::string __pm_dbg_j_impl(unsigned int v, int) { return std::to_string(v); }
+inline std::string __pm_dbg_j_impl(size_t v, int) { return std::to_string(v); }
+inline std::string __pm_dbg_j_impl(double v, int) { std::ostringstream os; os << v; return os.str(); }
+inline std::string __pm_dbg_j_impl(float v, int) { std::ostringstream os; os << v; return os.str(); }
+inline std::string __pm_dbg_j_impl(bool v, int) { return v ? "true" : "false"; }
+inline std::string __pm_dbg_j_impl(char v, int) { return __pm_dbg_esc(std::string(1, v)); }
+inline std::string __pm_dbg_j_impl(const char* v, int) { return v ? __pm_dbg_esc(std::string(v)) : "null"; }
+inline std::string __pm_dbg_j_impl(const std::string& v, int) { return __pm_dbg_esc(v); }
+
+template <typename T>
+inline std::string __pm_dbg_j_impl(const std::vector<T>& vec, int) {
+  std::string out = "[";
+  size_t lim = std::min<size_t>(vec.size(), 40);
+  for (size_t i = 0; i < lim; ++i) {
+    if (i > 0) out += ",";
+    out += __pm_dbg_j_impl(vec[i], 0);
+  }
+  out += "]";
+  return out;
+}
+
+template <typename K, typename V>
+inline std::string __pm_dbg_j_impl(const std::unordered_map<K, V>& mp, int) {
+  std::string out = "{";
+  size_t cnt = 0;
+  for (const auto& kv : mp) {
+    if (cnt++ >= 25) break;
+    if (cnt > 1) out += ",";
+    std::ostringstream ks; ks << kv.first;
+    out += __pm_dbg_esc(ks.str()) + ":" + __pm_dbg_j_impl(kv.second, 0);
+  }
+  out += "}";
+  return out;
+}
+
+template <typename K, typename V>
+inline std::string __pm_dbg_j_impl(const std::map<K, V>& mp, int) {
+  std::string out = "{";
+  size_t cnt = 0;
+  for (const auto& kv : mp) {
+    if (cnt++ >= 25) break;
+    if (cnt > 1) out += ",";
+    std::ostringstream ks; ks << kv.first;
+    out += __pm_dbg_esc(ks.str()) + ":" + __pm_dbg_j_impl(kv.second, 0);
+  }
+  out += "}";
+  return out;
+}
+
+template <typename T>
+inline std::string __pm_dbg_j(const T& v) { return __pm_dbg_j_impl(v, 0); }
+
+inline void __pm_dbg_emit(int line, const char* fn, const char* ev, const std::string& localsJson) {
+  if (__pm_dbg_steps >= __pm_dbg_max_steps) return;
+  __pm_dbg_steps++;
+  if (!__pm_dbg_stack.empty()) {
+    __pm_dbg_stack.back().second = line;
+  }
+  std::fprintf(stderr, "__PM_DBG__:{\\"step\\":%d,\\"line\\":%d,\\"event\\":\\"%s\\",\\"functionName\\":%s,\\"locals\\":%s,\\"depth\\":%d}\\n",
+    __pm_dbg_steps, line, ev, __pm_dbg_esc(fn ? fn : "main").c_str(), localsJson.c_str(), (int)__pm_dbg_stack.size());
+}
+
+struct __PmScopeGuard {
+  __PmScopeGuard(int line, const char* fn) {
+    __pm_dbg_stack.push_back({fn ? fn : "fn", line});
+    __pm_dbg_emit(line, fn, "call", "{}");
+  }
+  ~__PmScopeGuard() {
+    if (!__pm_dbg_stack.empty()) __pm_dbg_stack.pop_back();
+  }
+};
+`;
+}
+
+function buildCDebugTraceHeader(): string {
+  return `
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdbool.h>
+
+static int __pm_dbg_steps = 0;
+static const int __pm_dbg_max_steps = 250;
+static int __pm_dbg_depth = 0;
+
+static void __pm_dbg_print_str(const char* s) {
+  if (!s) { fprintf(stderr, "null"); return; }
+  fputc('"', stderr);
+  for (int i = 0; s[i] && i < 80; i++) {
+    char c = s[i];
+    if (c == '\\\\' || c == '"') fprintf(stderr, "\\\\%c", c);
+    else if (c == '\\n') fprintf(stderr, "\\\\n");
+    else if ((unsigned char)c >= 32) fputc(c, stderr);
+  }
+  fputc('"', stderr);
+}
+
+#define __pm_dbg_p(v) _Generic((v), \\
+  int: fprintf(stderr, "%d", (int)(v)), \\
+  long: fprintf(stderr, "%ld", (long)(v)), \\
+  long long: fprintf(stderr, "%lld", (long long)(v)), \\
+  double: fprintf(stderr, "%g", (double)(v)), \\
+  float: fprintf(stderr, "%g", (double)(v)), \\
+  _Bool: fprintf(stderr, "%s", (v) ? "true" : "false"), \\
+  char: fprintf(stderr, "\\"%c\\"", (char)(v)), \\
+  char*: __pm_dbg_print_str((const char*)(uintptr_t)(v)), \\
+  const char*: __pm_dbg_print_str((const char*)(uintptr_t)(v)), \\
+  default: fprintf(stderr, "\\"ref\\"") \\
+)
+`;
+}
+
+function extractSimpleCDeclNames(stmt: string, isCpp: boolean): Array<{ name: string; cType: string }> {
+  const trimmed = stmt.trim();
+  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('return ') || trimmed.startsWith('typedef ')) {
+    return [];
+  }
+  if (/^(?:if|else|for|while|switch|case|default|cout|cin|printf|scanf|return|class|struct|using)\b/.test(trimmed)) {
+    return [];
+  }
+
+  const cppTypeRe =
+    /^(?:const\s+)?(?:unsigned\s+|signed\s+|short\s+|long\s+long|long\s+)?(?:int|double|float|bool|char|size_t|string|std::string|vector\s*<[^>]+>|std::vector\s*<[^>]+>|unordered_map\s*<[^>]+>|map\s*<[^>]+>)\s+(.+);$/;
+  const cTypeRe =
+    /^(?:const\s+)?(?:unsigned\s+|signed\s+|short\s+|long\s+long|long\s+)?(int|long\s+long|long|double|float|bool|_Bool|char\s*\*|char)\s+(.+);$/;
+
+  const m = trimmed.match(isCpp ? cppTypeRe : cTypeRe);
+  if (!m) return [];
+  const rawType = isCpp ? 'cpp' : m[1].trim();
+  const rest = isCpp ? m[1] : m[2];
+  const out: Array<{ name: string; cType: string }> = [];
+  let depth = 0;
+  let part = '';
+  const parts: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const ch = rest[i];
+    if (ch === '(' || ch === '[' || ch === '{' || ch === '<') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) {
+      parts.push(part);
+      part = '';
+      continue;
+    }
+    part += ch;
+  }
+  if (part.trim()) parts.push(part);
+
+  for (const p of parts) {
+    const clean = p.trim();
+    if (!isCpp && clean.includes('[')) continue; // Skip raw C arrays for _Generic safety
+    const idMatch = clean.match(/^\*?\s*([A-Za-z_][A-Za-z0-9_]*)\b/);
+    if (idMatch) {
+      out.push({ name: idMatch[1], cType: rawType });
+    }
+  }
+  return out;
+}
+
+function instrumentCOrCppSource(lang: 'c' | 'cpp', code: string): string | null {
+  const isCpp = lang === 'cpp';
+  const lines = code.split('\n');
+  const outLines: string[] = [];
+  const scopeStack: Array<{ depth: number; fnName: string | null; vars: Array<{ name: string; cType: string }> }> = [];
+  let braceDepth = 0;
+  let inBlockComment = false;
+  let pendingForVars: Array<{ name: string; cType: string }> = [];
+  let activeFunction: string | null = null;
+  let fnBaseDepth = 0;
+
+  const getActiveVars = (): Array<{ name: string; cType: string }> => {
+    const seen = new Set<string>();
+    const list: Array<{ name: string; cType: string }> = [];
+    for (const sc of scopeStack) {
+      for (const v of sc.vars) {
+        if (!seen.has(v.name)) {
+          seen.add(v.name);
+          list.push(v);
+        }
+      }
+    }
+    return list.slice(0, 10);
+  };
+
+  const buildEmitCall = (lineNo: number, fnName: string, ev: string): string => {
+    const vars = getActiveVars();
+    if (isCpp) {
+      if (vars.length === 0) {
+        return `__pm_dbg_emit(${lineNo}, ${JSON.stringify(fnName)}, ${JSON.stringify(ev)}, "{}");`;
+      }
+      const exprs = vars
+        .map((v, idx) => `${idx > 0 ? '+ "," + ' : ''}${JSON.stringify(`"${v.name}":`)} + __pm_dbg_j(${v.name})`)
+        .join(' ');
+      return `__pm_dbg_emit(${lineNo}, ${JSON.stringify(fnName)}, ${JSON.stringify(ev)}, std::string("{") + ${exprs} + "}");`;
+    } else {
+      if (vars.length === 0) {
+        return `if (__pm_dbg_steps < __pm_dbg_max_steps) { __pm_dbg_steps++; fprintf(stderr, "__PM_DBG__:{\\"step\\":%d,\\"line\\":%d,\\"event\\":\\"%s\\",\\"functionName\\":\\"%s\\",\\"locals\\":{},\\"depth\\":%d}\\n", __pm_dbg_steps, ${lineNo}, ${JSON.stringify(ev)}, ${JSON.stringify(fnName)}, __pm_dbg_depth); }`;
+      }
+      const kvPrints = vars
+        .map((v, idx) => `${idx > 0 ? 'fputc(\',\', stderr); ' : ''}fprintf(stderr, "${v.name.replace(/"/g, '')}" ? "\\"${v.name}\\":": ""); __pm_dbg_p(${v.name});`)
+        .join(' ');
+      return `if (__pm_dbg_steps < __pm_dbg_max_steps) { __pm_dbg_steps++; fprintf(stderr, "__PM_DBG__:{\\"step\\":%d,\\"line\\":%d,\\"event\\":\\"%s\\",\\"functionName\\":\\"%s\\",\\"locals\\":{", __pm_dbg_steps, ${lineNo}, ${JSON.stringify(ev)}, ${JSON.stringify(fnName)}); ${kvPrints} fprintf(stderr, "},\\"depth\\":%d}\\n", __pm_dbg_depth); }`;
+    }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = i + 1;
+    const raw = lines[i];
+    const trimmed = raw.trim();
+
+    if (inBlockComment) {
+      outLines.push(raw);
+      if (trimmed.includes('*/')) inBlockComment = false;
+      continue;
+    }
+    if (trimmed.startsWith('/*')) {
+      outLines.push(raw);
+      if (!trimmed.includes('*/')) inBlockComment = true;
+      continue;
+    }
+
+    // Count net braces outside string/char literals
+    let lineOpens = 0;
+    let lineCloses = 0;
+    let inStr: string | null = null;
+    for (let k = 0; k < raw.length; k++) {
+      const ch = raw[k];
+      if (!inStr && ch === '/' && raw[k + 1] === '/') break;
+      if (inStr) {
+        if (ch === '\\') { k++; continue; }
+        if (ch === inStr) inStr = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        inStr = ch;
+        continue;
+      }
+      if (ch === '{') lineOpens++;
+      else if (ch === '}') lineCloses++;
+    }
+
+    // Check function definition header opening `{` at depth 0 (or class depth 1 in C++)
+    const fnMatch: RegExpMatchArray | null =
+      !activeFunction && lineOpens === 1 && lineCloses === 0
+        ? trimmed.match(/^(?:inline\s+|static\s+|virtual\s+)*(?:[A-Za-z_][A-Za-z0-9_:<>\s*&]+)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:const\s*)?\{$/)
+        : null;
+
+    if (fnMatch && !/^(?:if|for|while|switch|catch|else)$/.test(fnMatch[1])) {
+      const fnName: string = fnMatch[1];
+      activeFunction = fnName;
+      braceDepth += 1;
+      fnBaseDepth = braceDepth;
+      const paramVars: Array<{ name: string; cType: string }> = [];
+      const pRaw = fnMatch[2].trim();
+      if (pRaw && pRaw !== 'void') {
+        for (const p of pRaw.split(',')) {
+          const pm = p.trim().match(/([A-Za-z_][A-Za-z0-9_]*)\s*$/);
+          if (pm && (isCpp || !p.includes('['))) {
+            paramVars.push({ name: pm[1], cType: isCpp ? 'cpp' : 'int' });
+          }
+        }
+      }
+      scopeStack.push({ depth: braceDepth, fnName, vars: paramVars });
+      const enterCode = isCpp
+        ? `__PmScopeGuard __pm_guard_${lineNo}(${lineNo}, ${JSON.stringify(fnName)});`
+        : `__pm_dbg_depth++; ${buildEmitCall(lineNo, fnName, 'call')}`;
+      outLines.push(`${raw} ${enterCode}`);
+      continue;
+    }
+
+    // Check for-loop init variables before `{`
+    const forMatch = trimmed.match(/^for\s*\(\s*(?:int|long(?:\s+long)?|size_t|auto)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=[^;]*;.*\)\s*\{$/);
+    if (forMatch && activeFunction) {
+      pendingForVars = [{ name: forMatch[1], cType: isCpp ? 'cpp' : 'int' }];
+    }
+
+    // Handle block opens & closes
+    if (lineOpens > 0 && lineCloses === 0 && activeFunction) {
+      braceDepth += lineOpens;
+      scopeStack.push({ depth: braceDepth, fnName: null, vars: pendingForVars });
+      pendingForVars = [];
+      const emit = buildEmitCall(lineNo, activeFunction, 'line');
+      outLines.push(`${raw} ${emit}`);
+      continue;
+    }
+
+    if (lineCloses > 0 && lineOpens === 0 && activeFunction) {
+      const newDepth = Math.max(0, braceDepth - lineCloses);
+      const exitingFn = newDepth < fnBaseDepth;
+      while (scopeStack.length > 0 && scopeStack[scopeStack.length - 1].depth > newDepth) {
+        scopeStack.pop();
+      }
+      braceDepth = newDepth;
+      if (exitingFn) {
+        const exitCode = isCpp ? '' : `if (__pm_dbg_depth > 0) __pm_dbg_depth--; `;
+        outLines.push(`${exitCode}${raw}`);
+        activeFunction = null;
+        fnBaseDepth = 0;
+      } else {
+        outLines.push(raw);
+      }
+      continue;
+    }
+
+    braceDepth = Math.max(0, braceDepth + lineOpens - lineCloses);
+    while (scopeStack.length > 0 && scopeStack[scopeStack.length - 1].depth > braceDepth) {
+      scopeStack.pop();
+    }
+
+    if (!activeFunction || trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('#') || trimmed.startsWith('using ')) {
+      outLines.push(raw);
+      continue;
+    }
+
+    // Track single-statement line inside active function
+    if (trimmed.endsWith(';') && !trimmed.startsWith('return ') && !trimmed.startsWith('break') && !trimmed.startsWith('continue') && lineOpens === 0 && lineCloses === 0) {
+      const newVars = extractSimpleCDeclNames(trimmed, isCpp);
+      if (newVars.length > 0 && scopeStack.length > 0) {
+        scopeStack[scopeStack.length - 1].vars.push(...newVars);
+      }
+      const emit = buildEmitCall(lineNo, activeFunction, 'line');
+      outLines.push(`${raw} ${emit}`);
+      continue;
+    }
+
+    if (/^return\b/.test(trimmed) && trimmed.endsWith(';') && lineOpens === 0 && lineCloses === 0) {
+      const emit = buildEmitCall(lineNo, activeFunction, 'return');
+      const exitCode = isCpp ? '' : `if (__pm_dbg_depth > 0) __pm_dbg_depth--; `;
+      outLines.push(`{ ${emit} ${exitCode}${raw} }`);
+      continue;
+    }
+
+    outLines.push(raw);
+  }
+
+  const header = isCpp ? buildCppDebugTraceHeader() : buildCDebugTraceHeader();
+  return `${header}\n${outLines.join('\n')}\n`;
+}
+
+export async function debugNativeCOrCpp(
+  lang: 'c' | 'cpp',
+  code: string,
+  timeoutMs: number,
+  stdinText = ''
+): Promise<{
+  success: boolean;
+  language: 'c' | 'cpp';
+  steps: any[];
+  syntaxError: { line: number; column: number; message: string } | null;
+  runtimeError: { type: string; message: string; line: number } | null;
+  finalOutput: string;
+  executionTimeMs: number;
+  memoryUsedMb: number;
+  peakMemoryKb: number;
+  engine: string;
+  telemetry: ExecutionTelemetryPayload;
+  truncated?: boolean;
+}> {
+  const startTime = Date.now();
+  const engineName = lang === 'cpp' ? 'G++ C++17 Native Trace' : 'GCC C11 Native Trace';
+  const syntax = await checkPolyglotSyntax(lang, code);
+  if (!syntax.valid && syntax.errors.length > 0) {
+    const err = syntax.errors[0];
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const telemetry = buildTelemetrySnapshot({
+      executionTimeMs: elapsed,
+      peakMemoryKb: 128,
+      timeoutLimitMs: timeoutMs,
+      engine: engineName
+    });
+    return {
+      success: false,
+      language: lang,
+      steps: [
+        {
+          step: 1,
+          line: err.line,
+          event: 'exception',
+          functionName: '<compile>',
+          locals: {},
+          stack: [{ functionName: '<compile>', line: err.line, locals: {} }],
+          stdout: '',
+          error: { type: 'CompileError', message: err.message, line: err.line, column: err.column },
+          caption: `CompileError on line ${err.line}: ${err.message}`
+        }
+      ],
+      syntaxError: { line: err.line, column: err.column, message: err.message },
+      runtimeError: null,
+      finalOutput: '',
+      executionTimeMs: telemetry.executionTimeMs,
+      memoryUsedMb: telemetry.memoryUsedMb,
+      peakMemoryKb: telemetry.peakMemoryKb,
+      engine: engineName,
+      telemetry
+    };
+  }
+
+  const instrumented = instrumentCOrCppSource(lang, code);
+  if (instrumented) {
+    const res = await withTempDir(async (dir) => {
+      const fname = lang === 'cpp' ? 'trace.cpp' : 'trace.c';
+      const compiler = lang === 'cpp' ? 'g++' : 'gcc';
+      const flags = lang === 'cpp' ? ['-O0', '-std=c++17', fname, '-o', NATIVE_BIN_NAME] : ['-O0', '-std=c11', fname, '-lm', '-o', NATIVE_BIN_NAME];
+      fs.writeFileSync(path.join(dir, fname), instrumented, 'utf-8');
+      const compStart = Date.now();
+      const comp = await runCommandWithTimeout(compiler, flags, dir, 6000);
+      const compileTimeMs = Date.now() - compStart;
+      if (comp.code !== 0) {
+        return null;
+      }
+      const runStart = Date.now();
+      const run = await runCommandWithTimeout(path.join(dir, NATIVE_BIN_NAME), [], dir, timeoutMs, stdinText);
+      const execMs = Math.max(1, Date.now() - runStart);
+      const telemetry = buildTelemetrySnapshot({
+        executionTimeMs: execMs,
+        compileTimeMs,
+        peakMemoryKb: lang === 'cpp' ? 3200 : 2400,
+        timeoutLimitMs: timeoutMs,
+        engine: engineName
+      });
+
+      const rawLines = run.stderr.split('\n');
+      const steps: any[] = [];
+      const userStderrLines: string[] = [];
+      const stackFrames: Array<{ functionName: string; line: number; locals: Record<string, any> }> = [];
+
+      for (const rawLine of rawLines) {
+        if (rawLine.startsWith('__PM_DBG__:')) {
+          try {
+            const parsed = JSON.parse(rawLine.slice('__PM_DBG__:'.length));
+            const ev = (parsed.event || 'line') as 'line' | 'call' | 'return';
+            const fnName = String(parsed.functionName || 'main');
+            const line = Number(parsed.line) || 1;
+            const locals = parsed.locals && typeof parsed.locals === 'object' ? parsed.locals : {};
+            const targetDepth = Math.max(1, Number(parsed.depth) || 1);
+
+            while (stackFrames.length > targetDepth) stackFrames.pop();
+            if (stackFrames.length < targetDepth) {
+              stackFrames.push({ functionName: fnName, line, locals });
+            } else if (stackFrames.length > 0) {
+              stackFrames[stackFrames.length - 1] = { functionName: fnName, line, locals };
+            }
+
+            steps.push({
+              step: steps.length + 1,
+              line,
+              event: ev,
+              functionName: fnName,
+              locals,
+              stack: stackFrames.map((f) => ({ ...f, locals: { ...f.locals } })),
+              stdout: run.stdout.trimEnd(),
+              error: null,
+              caption:
+                ev === 'call'
+                  ? `Enter ${fnName}()`
+                  : ev === 'return'
+                  ? `Return from ${fnName}()`
+                  : `Line ${line} in ${fnName}`
+            });
+          } catch {
+            // Ignore malformed trace line
+          }
+        } else if (rawLine.trim()) {
+          userStderrLines.push(rawLine);
+        }
+      }
+
+      const runtimeErrMsg = run.timedOut
+        ? `Execution timed out (${timeoutMs}ms)`
+        : run.code !== 0
+        ? userStderrLines.join('\n').trim() || `Exited with status ${run.code ?? run.signal}`
+        : null;
+
+      if (runtimeErrMsg) {
+        const lastLine = steps.length > 0 ? steps[steps.length - 1].line : 1;
+        steps.push({
+          step: steps.length + 1,
+          line: lastLine,
+          event: 'exception',
+          functionName: steps.length > 0 ? steps[steps.length - 1].functionName : 'main',
+          locals: steps.length > 0 ? steps[steps.length - 1].locals : {},
+          stack: stackFrames.length > 0 ? stackFrames : [{ functionName: 'main', line: lastLine, locals: {} }],
+          stdout: run.stdout.trimEnd(),
+          error: { type: run.timedOut ? 'TimeoutError' : 'RuntimeError', message: runtimeErrMsg, line: lastLine },
+          caption: runtimeErrMsg
+        });
+      }
+
+      if (steps.length > 0) {
+        return {
+          success: !runtimeErrMsg,
+          language: lang,
+          steps,
+          syntaxError: null,
+          runtimeError: runtimeErrMsg ? { type: run.timedOut ? 'TimeoutError' : 'RuntimeError', message: runtimeErrMsg, line: steps[steps.length - 1].line } : null,
+          finalOutput: run.stdout.trimEnd(),
+          executionTimeMs: telemetry.executionTimeMs,
+          memoryUsedMb: telemetry.memoryUsedMb,
+          peakMemoryKb: telemetry.peakMemoryKb,
+          engine: engineName,
+          telemetry,
+          truncated: steps.length >= 250
+        };
+      }
+      return null;
+    });
+    if (res) return res;
+  }
+
+  // Fallback to uninstrumented native run so valid C/C++ always executes
+  const execRes = await executeStandaloneNativeScript(lang, code, timeoutMs, stdinText);
+  const telemetry =
+    execRes.telemetry ||
+    buildTelemetrySnapshot({
+      executionTimeMs: execRes.executionTimeMs || 1,
+      compileTimeMs: execRes.compileTimeMs,
+      peakMemoryKb: execRes.peakMemoryKb || 2400,
+      timeoutLimitMs: timeoutMs,
+      engine: execRes.engine
+    });
+  return {
+    success: execRes.success,
+    language: lang,
+    steps: [
+      {
+        step: 1,
+        line: 1,
+        event: execRes.success ? 'complete' : 'exception',
+        functionName: 'main',
+        locals: { runtime: execRes.engine },
+        stack: [{ functionName: 'main', line: 1, locals: { runtime: execRes.engine } }],
+        stdout: execRes.output,
+        error: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
+        caption: execRes.error || `${execRes.engine} execution finished`
+      }
+    ],
+    syntaxError: null,
+    runtimeError: execRes.error ? { type: 'RuntimeError', message: execRes.error, line: 1 } : null,
+    finalOutput: execRes.output,
+    executionTimeMs: telemetry.executionTimeMs,
+    memoryUsedMb: telemetry.memoryUsedMb,
+    peakMemoryKb: telemetry.peakMemoryKb,
+    engine: execRes.engine,
+    telemetry
+  };
+}
+
