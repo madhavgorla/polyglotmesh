@@ -27,8 +27,11 @@ import {
 } from 'lucide-react';
 import {
   createCustomFreestyleProblem,
+  createPlaygroundPreset,
   GeneratedRandomProblem,
   generateRandomProblem,
+  PLAYGROUND_PRESETS,
+  PlaygroundPresetId,
   RANDOM_TOPICS,
   RandomDifficultyFilter,
   RandomTopicFilter,
@@ -236,7 +239,7 @@ function buildWrappedCaseDebugSource(
 
 export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = ({
   initialLanguage = 'python',
-  initialExecMode = 'judge',
+  initialExecMode = 'console',
   dailyStreak,
   coinState,
   onClaimDailyLogin,
@@ -250,13 +253,20 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
 }) => {
   const [topicFilter, setTopicFilter] = useState<RandomTopicFilter>('All');
   const [difficultyFilter, setDifficultyFilter] = useState<RandomDifficultyFilter>('all');
-  const [problem, setProblem] = useState<GeneratedRandomProblem>(() => generateRandomProblem());
+  const [activePreset, setActivePreset] = useState<PlaygroundPresetId | null>(
+    initialExecMode === 'console' ? 'hello-world' : null
+  );
+  const [problem, setProblem] = useState<GeneratedRandomProblem>(() =>
+    initialExecMode === 'console' ? createPlaygroundPreset('hello-world') : generateRandomProblem()
+  );
   const [execMode, setExecMode] = useState<'judge' | 'console'>(initialExecMode);
   const [lang, setLang] = useState<SolverLanguage>(initialLanguage);
 
   const [codeByKey, setCodeByKey] = useState<Record<string, string>>({});
   const [leftTab, setLeftTab] = useState<'prompt' | 'visualiser' | 'trace'>('prompt');
-  const [bottomTab, setBottomTab] = useState<'cases' | 'console' | 'telemetry' | 'history'>('cases');
+  const [bottomTab, setBottomTab] = useState<'cases' | 'console' | 'telemetry' | 'history'>(
+    initialExecMode === 'console' ? 'console' : 'cases'
+  );
   const [bottomCollapsed, setBottomCollapsed] = useState(false);
 
   const [testCases, setTestCases] = useState<LeetCodeTestCase[]>(() => problem.testCases);
@@ -352,17 +362,34 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
     setHintsOpen(false);
   }, []);
 
+  const handleSelectPreset = useCallback(
+    (presetId: PlaygroundPresetId) => {
+      const preset = createPlaygroundPreset(presetId);
+      setActivePreset(presetId);
+      setExecMode('console');
+      setBottomTab('console');
+      setBottomCollapsed(false);
+      applyProblem(preset);
+      setLeftTab('prompt');
+    },
+    [applyProblem]
+  );
+
   const handleRollRandom = useCallback(() => {
     const next = generateRandomProblem({
       topic: topicFilter,
       difficulty: difficultyFilter,
       avoidArchetypeId: problem.archetypeId,
     });
+    setActivePreset(null);
     applyProblem(next);
   }, [topicFilter, difficultyFilter, problem.archetypeId, applyProblem]);
 
   const handleStartCustom = useCallback(() => {
     const custom = createCustomFreestyleProblem();
+    setActivePreset('stdin-io');
+    setExecMode('console');
+    setBottomTab('console');
     applyProblem(custom);
     setLeftTab('prompt');
   }, [applyProblem]);
@@ -845,7 +872,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
 
           <span className="text-neutral-700 hidden md:inline" aria-hidden="true">/</span>
           <span className="text-xs font-medium text-neutral-300 hidden md:inline whitespace-nowrap">
-            Random Coding Studio
+            Playground &amp; Random Studio
           </span>
 
           {/* Topic & Difficulty Generator Controls */}
@@ -882,6 +909,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           <button
             type="button"
             onClick={handleRollRandom}
+            title="Generate a random algorithmic problem not in the 154 list"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0"
           >
             <Shuffle className="w-3.5 h-3.5 text-emerald-400" />
@@ -891,10 +919,11 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           <button
             type="button"
             onClick={handleStartCustom}
+            title="Start a blank/stdin freestyle scratchpad"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-800 bg-[#0d0d10] hover:border-neutral-700 text-xs text-neutral-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             <Edit3 className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden sm:inline">Custom Prompt</span>
+            <span className="hidden sm:inline">Scratchpad</span>
           </button>
 
           <button
@@ -981,7 +1010,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                     : 'text-neutral-400 hover:text-neutral-200'
                 }`}
               >
-                Problem
+                {problem.isCustom && execMode === 'console' ? 'Playground' : 'Problem'}
               </button>
               <button
                 type="button"
@@ -1026,6 +1055,35 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5">
             {leftTab === 'prompt' && (
               <div className="space-y-5">
+                {/* Quick Playground Templates (Hello World, Stdin I/O, Array Visualiser, Recursion Stack, Blank) */}
+                {(execMode === 'console' || problem.isCustom) && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-medium text-neutral-400">
+                      Quick Playground Templates
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PLAYGROUND_PRESETS.map((preset) => {
+                        const active = activePreset === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleSelectPreset(preset.id)}
+                            title={preset.tagline}
+                            className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors whitespace-nowrap ${
+                              active
+                                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                                : 'border-neutral-800 bg-[#121216] text-neutral-300 hover:border-neutral-700 hover:text-white'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Title + Clean Unboxed Metadata */}
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-3">
@@ -1034,7 +1092,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                         type="text"
                         value={problem.title}
                         onChange={(e) => setProblem((p) => ({ ...p, title: e.target.value }))}
-                        aria-label="Custom problem title"
+                        aria-label="Scratchpad title"
                         className="w-full bg-[#121216] border border-neutral-800 rounded-lg px-3 py-1.5 text-base font-bold text-white focus:outline-none focus:border-emerald-500"
                       />
                     ) : (
@@ -1051,24 +1109,36 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-                    <span className={`font-medium capitalize ${difficultyColor}`}>{problem.difficulty}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{problem.topic}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-neutral-500 tabular-nums">Seed #{problem.seed}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>6 Languages</span>
+                    {problem.isCustom ? (
+                      <>
+                        <span className="text-emerald-400 font-medium">Open Playground</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Not in 154 list</span>
+                        <span aria-hidden="true">·</span>
+                        <span>6 Languages</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className={`font-medium capitalize ${difficultyColor}`}>{problem.difficulty}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{problem.topic}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono text-neutral-500 tabular-nums">Seed #{problem.seed}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>6 Languages</span>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                {/* Problem Statement */}
+                {/* Problem Statement / Scratchpad Notes */}
                 {problem.isCustom ? (
                   <div className="space-y-2">
                     <label className="block text-xs font-medium text-neutral-400">
-                      Problem Statement (Custom Freestyle)
+                      Notes or Paste Any Random Problem Statement
                     </label>
                     <textarea
-                      rows={5}
+                      rows={4}
                       value={problem.description}
                       onChange={(e) => setProblem((p) => ({ ...p, description: e.target.value }))}
                       className="w-full bg-[#121216] border border-neutral-800 rounded-lg p-3 text-xs text-neutral-200 leading-relaxed focus:outline-none focus:border-emerald-500"
@@ -1080,52 +1150,79 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                   </p>
                 )}
 
-                {/* Randomized Examples with Direct Debug Trigger */}
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold text-neutral-300">
-                    Randomized Examples ({testCases.length})
+                {/* Quick Stdin Editor in Playground Console Mode */}
+                {execMode === 'console' && (
+                  <div className="space-y-2 pt-2 border-t border-neutral-800/80">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-neutral-300">Custom Stdin Input</span>
+                      {stdinText && (
+                        <button
+                          type="button"
+                          onClick={() => setStdinText('')}
+                          className="text-[11px] text-neutral-500 hover:text-neutral-300"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={stdinText}
+                      onChange={(e) => setStdinText(e.target.value)}
+                      placeholder="Optional stdin lines (for input(), readline(), Scanner, scanf, cin)..."
+                      className="w-full bg-[#121216] border border-neutral-800 rounded-lg p-2.5 font-mono text-xs text-neutral-100 focus:outline-none focus:border-emerald-500 resize-y"
+                    />
                   </div>
-                  <div className="space-y-2.5">
-                    {testCases.map((tc, idx) => (
-                      <div
-                        key={tc.id}
-                        className="rounded-lg border border-neutral-800/80 bg-[#111115] p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-neutral-300">{tc.label}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveCaseIdx(idx);
-                              runDebugSession({ startPlayback: true, caseIdx: idx });
-                            }}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 transition-colors"
-                          >
-                            <Bug className="w-3 h-3" />
-                            <span>Debug Case</span>
-                          </button>
-                        </div>
-                        <div className="font-mono text-xs text-neutral-300 space-y-1">
-                          <div>
-                            <span className="text-neutral-500">Input: </span>
-                            {tc.inputs.map((inp) => `${inp.name} = ${inp.value}`).join(', ')}
+                )}
+
+                {/* Randomized Examples (Shown for generated problems or Judge mode) */}
+                {(!problem.isCustom || execMode === 'judge') && (
+                  <div className="space-y-3">
+                    <div className="text-xs font-semibold text-neutral-300">
+                      Randomized Examples ({testCases.length})
+                    </div>
+                    <div className="space-y-2.5">
+                      {testCases.map((tc, idx) => (
+                        <div
+                          key={tc.id}
+                          className="rounded-lg border border-neutral-800/80 bg-[#111115] p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-neutral-300">{tc.label}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCaseIdx(idx);
+                                runDebugSession({ startPlayback: true, caseIdx: idx });
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 transition-colors"
+                            >
+                              <Bug className="w-3 h-3" />
+                              <span>Debug Case</span>
+                            </button>
                           </div>
-                          {tc.hasExpected && (
+                          <div className="font-mono text-xs text-neutral-300 space-y-1">
                             <div>
-                              <span className="text-neutral-500">Expected: </span>
-                              <span className="text-emerald-400">{tc.expectedDisplay}</span>
+                              <span className="text-neutral-500">Input: </span>
+                              {tc.inputs.map((inp) => `${inp.name} = ${inp.value}`).join(', ')}
                             </div>
-                          )}
+                            {tc.hasExpected && (
+                              <div>
+                                <span className="text-neutral-500">Expected: </span>
+                                <span className="text-emerald-400">{tc.expectedDisplay}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Constraints */}
                 {problem.constraints.length > 0 && (
                   <div className="space-y-2 pt-2 border-t border-neutral-800/80">
-                    <div className="text-xs font-semibold text-neutral-300">Constraints</div>
+                    <div className="text-xs font-semibold text-neutral-300">Capabilities &amp; Constraints</div>
                     <ul className="space-y-1 text-xs font-mono text-neutral-400">
                       {problem.constraints.map((c, i) => (
                         <li key={i}>· {c}</li>
@@ -1143,7 +1240,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
                     >
                       <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
-                      <span>{hintsOpen ? 'Hide Approach Hints' : `Show Approach Hints (${problem.hints.length})`}</span>
+                      <span>{hintsOpen ? 'Hide Tips' : `Show Tips (${problem.hints.length})`}</span>
                       {hintsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                     {hintsOpen && (
@@ -1380,21 +1477,8 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Execution Mode Switch: Judge Function vs Console main() */}
+              {/* Execution Mode Switch: Playground main() vs Judge Function */}
               <div className="inline-flex items-center rounded-md border border-neutral-800 bg-[#0b0b0e] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExecMode('judge');
-                    setBottomTab('cases');
-                    setDebugDirty(true);
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
-                    execMode === 'judge' ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Judge Fn
-                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1407,7 +1491,20 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                   }`}
                 >
                   <TerminalSquare className="w-3 h-3 text-emerald-400" />
-                  <span>Console main()</span>
+                  <span>Playground main()</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExecMode('judge');
+                    setBottomTab('cases');
+                    setDebugDirty(true);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    execMode === 'judge' ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  Judge Fn
                 </button>
               </div>
 

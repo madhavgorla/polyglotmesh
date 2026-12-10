@@ -294,7 +294,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/50 transition-colors"
               >
                 <Shuffle className="w-4 h-4 text-violet-400 shrink-0" />
-                {sidebarOpen && <span className="whitespace-nowrap">Random Studio</span>}
+                {sidebarOpen && <span className="whitespace-nowrap">Playground</span>}
               </button>
             )}
 

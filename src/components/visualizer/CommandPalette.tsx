@@ -99,8 +99,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         results.push({
           kind: 'action',
           id: 'action-random-studio',
-          label: 'Open Random Coding Studio (6 Languages)',
-          sublabel: 'Random / freestyle problems with Python, JS, TS, Java, C, C++, Visualiser & Debugger',
+          label: 'Open Code Playground (Hello World & Random Problems)',
+          sublabel: 'Freestyle main() scratchpad across Python, JS, TS, Java, C, C++ with Visualiser & Debugger',
           onExecute: () => {
             onOpenRandomStudio();
             onClose();

@@ -832,3 +832,196 @@ export function createCustomFreestyleProblem(): GeneratedRandomProblem {
     visualFocusHint: 'Inspect variables, loops, and arrays in real time while stepping.',
   };
 }
+
+export type PlaygroundPresetId =
+  | 'hello-world'
+  | 'stdin-io'
+  | 'array-visualiser'
+  | 'recursion-stack'
+  | 'blank';
+
+export const PLAYGROUND_PRESETS: Array<{
+  id: PlaygroundPresetId;
+  label: string;
+  tagline: string;
+}> = [
+  { id: 'hello-world', label: 'Hello World', tagline: 'Quick start output' },
+  { id: 'stdin-io', label: 'Stdin I/O', tagline: 'Read custom input' },
+  { id: 'array-visualiser', label: 'Array & Pointers', tagline: 'Live bar visualiser' },
+  { id: 'recursion-stack', label: 'Recursion Stack', tagline: 'Call-stack frames' },
+  { id: 'blank', label: 'Blank File', tagline: 'Empty scratchpad' },
+];
+
+export function createPlaygroundPreset(presetId: PlaygroundPresetId = 'hello-world'): GeneratedRandomProblem {
+  const seed = randInt(1000, 9999);
+
+  if (presetId === 'hello-world') {
+    return {
+      id: `playground-hello-${Date.now().toString(36)}`,
+      archetypeId: 'playground-hello-world',
+      seed,
+      title: 'Hello World · Open Playground',
+      topic: 'Arrays & Hashing',
+      difficulty: 'easy',
+      isCustom: true,
+      description:
+        'Open multi-language scratchpad (like LeetCode Playground). Write any freeform program, test ideas, paste random problems not in the list, or click Visualise / Debug to inspect lines and variables.',
+      constraints: [
+        'Runs full standalone main() / top-level scripts in Python, JS, TS, Java, C, and C++',
+        'Supports custom Stdin input, gutter breakpoints, and live memory frames',
+      ],
+      hints: ['Click Visualise or Debug to step through line-by-line even on Hello World scripts.'],
+      methodName: 'solve',
+      params: [{ name: 'nums', pyType: 'List[int]', jsType: 'number[]' }],
+      returnType: { py: 'str', js: 'string', ts: 'string', java: 'String', c: 'char*', cpp: 'string' },
+      testCases: [makeCase('c1', 'Case 1', [{ name: 'nums', value: '[1, 2, 3]' }], '6')],
+      hiddenTestCases: [],
+      defaultStdin: 'PolyglotMesh',
+      starterCode: {
+        python: `class Solution:\n    def solve(self, nums: List[int]) -> int:\n        return sum(nums)`,
+        javascript: `function solve(nums) {\n  return nums.reduce((a, b) => a + b, 0);\n}`,
+        typescript: `function solve(nums: number[]): number {\n  return nums.reduce((a, b) => a + b, 0);\n}`,
+        java: `class Solution {\n    public int solve(int[] nums) {\n        int sum = 0;\n        for (int x : nums) sum += x;\n        return sum;\n    }\n}`,
+        c: `int solve(int* nums, int numsSize) {\n    int sum = 0;\n    for (int i = 0; i < numsSize; i++) sum += nums[i];\n    return sum;\n}`,
+        cpp: `class Solution {\npublic:\n    int solve(vector<int>& nums) {\n        int sum = 0;\n        for (int x : nums) sum += x;\n        return sum;\n    }\n};`,
+      },
+      consoleStarterCode: {
+        python: `greeting = "Hello, World!"\nprint(greeting)\n\nfor i in range(1, 4):\n    print(f"Step {i}: ready to code!")`,
+        javascript: `const greeting = "Hello, World!";\nconsole.log(greeting);\n\nfor (let i = 1; i <= 3; i++) {\n  console.log("Step " + i + ": ready to code!");\n}`,
+        typescript: `const greeting: string = "Hello, World!";\nconsole.log(greeting);\n\nfor (let i: number = 1; i <= 3; i++) {\n  console.log(\`Step \${i}: ready to code!\`);\n}`,
+        java: `public class Main {\n    public static void main(String[] args) {\n        String greeting = "Hello, World!";\n        System.out.println(greeting);\n        for (int i = 1; i <= 3; i++) {\n            System.out.println("Step " + i + ": ready to code!");\n        }\n    }\n}`,
+        c: `#include <stdio.h>\n\nint main() {\n    const char* greeting = "Hello, World!";\n    printf("%s\\n", greeting);\n    for (int i = 1; i <= 3; i++) {\n        printf("Step %d: ready to code!\\n", i);\n    }\n    return 0;\n}`,
+        cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string greeting = "Hello, World!";\n    cout << greeting << endl;\n    for (int i = 1; i <= 3; i++) {\n        cout << "Step " << i << ": ready to code!" << endl;\n    }\n    return 0;\n}`,
+      },
+      visualFocusHint: 'Watch `greeting` and loop counter `i` update on each step.',
+    };
+  }
+
+  if (presetId === 'stdin-io') {
+    const base = createCustomFreestyleProblem();
+    return {
+      ...base,
+      id: `playground-stdin-${Date.now().toString(36)}`,
+      archetypeId: 'playground-stdin-io',
+      title: 'Custom Stdin I/O Scratchpad',
+      description:
+        'Paste custom input into Stdin on the left or bottom panel and read it using input(), readline(), Scanner, scanf, or cin.',
+    };
+  }
+
+  if (presetId === 'array-visualiser') {
+    return {
+      id: `playground-array-${Date.now().toString(36)}`,
+      archetypeId: 'playground-array-visualiser',
+      seed,
+      title: 'Array Scan & Pointer Visualiser',
+      topic: 'Two Pointers',
+      difficulty: 'easy',
+      isCustom: true,
+      description:
+        'Experiment with sorting, two pointers, or linear scans. Click Visualise to see live numeric bars and pointer tags (`i`, `j`, `maxVal`) animate step-by-step.',
+      constraints: ['Edit `arr` values or loop logic freely', 'Works across all 6 languages'],
+      hints: ['Click Visualise in the top bar to watch `i` and `j` walk the array.'],
+      methodName: 'solve',
+      params: [{ name: 'nums', pyType: 'List[int]', jsType: 'number[]' }],
+      returnType: { py: 'int', js: 'number', ts: 'number', java: 'int', c: 'int', cpp: 'int' },
+      testCases: [makeCase('c1', 'Case 1', [{ name: 'nums', value: '[7, 2, 9, 4, 6, 1]' }], '9')],
+      hiddenTestCases: [],
+      defaultStdin: '6\n7 2 9 4 6 1',
+      starterCode: {
+        python: `class Solution:\n    def solve(self, nums: List[int]) -> int:\n        return max(nums)`,
+        javascript: `function solve(nums) {\n  return Math.max(...nums);\n}`,
+        typescript: `function solve(nums: number[]): number {\n  return Math.max(...nums);\n}`,
+        java: `class Solution {\n    public int solve(int[] nums) {\n        int best = nums[0];\n        for (int x : nums) if (x > best) best = x;\n        return best;\n    }\n}`,
+        c: `int solve(int* nums, int numsSize) {\n    int best = nums[0];\n    for (int i = 1; i < numsSize; i++) if (nums[i] > best) best = nums[i];\n    return best;\n}`,
+        cpp: `class Solution {\npublic:\n    int solve(vector<int>& nums) {\n        int best = nums[0];\n        for (int x : nums) if (x > best) best = x;\n        return best;\n    }\n};`,
+      },
+      consoleStarterCode: {
+        python: `arr = [7, 2, 9, 4, 6, 1]\nleft, right = 0, len(arr) - 1\nwhile left < right:\n    if arr[left] > arr[right]:\n        arr[left], arr[right] = arr[right], arr[left]\n    left += 1\n    right -= 1\nprint("Result:", arr)`,
+        javascript: `const arr = [7, 2, 9, 4, 6, 1];\nlet left = 0, right = arr.length - 1;\nwhile (left < right) {\n  if (arr[left] > arr[right]) {\n    const tmp = arr[left];\n    arr[left] = arr[right];\n    arr[right] = tmp;\n  }\n  left++;\n  right--;\n}\nconsole.log("Result:", arr);`,
+        typescript: `const arr: number[] = [7, 2, 9, 4, 6, 1];\nlet left: number = 0;\nlet right: number = arr.length - 1;\nwhile (left < right) {\n  if (arr[left] > arr[right]) {\n    const tmp: number = arr[left];\n    arr[left] = arr[right];\n    arr[right] = tmp;\n  }\n  left++;\n  right--;\n}\nconsole.log("Result:", arr);`,
+        java: `import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        int[] arr = {7, 2, 9, 4, 6, 1};\n        int left = 0, right = arr.length - 1;\n        while (left < right) {\n            if (arr[left] > arr[right]) {\n                int tmp = arr[left];\n                arr[left] = arr[right];\n                arr[right] = tmp;\n            }\n            left++;\n            right--;\n        }\n        System.out.println("Result: " + Arrays.toString(arr));\n    }\n}`,
+        c: `#include <stdio.h>\nint main() {\n    int arr[] = {7, 2, 9, 4, 6, 1};\n    int n = 6;\n    int left = 0, right = n - 1;\n    while (left < right) {\n        if (arr[left] > arr[right]) {\n            int tmp = arr[left];\n            arr[left] = arr[right];\n            arr[right] = tmp;\n        }\n        left++;\n        right--;\n    }\n    for (int i = 0; i < n; i++) printf("%d ", arr[i]);\n    printf("\\n");\n    return 0;\n}`,
+        cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\nint main() {\n    vector<int> arr = {7, 2, 9, 4, 6, 1};\n    int left = 0, right = (int)arr.size() - 1;\n    while (left < right) {\n        if (arr[left] > arr[right]) {\n            int tmp = arr[left];\n            arr[left] = arr[right];\n            arr[right] = tmp;\n        }\n        left++;\n        right--;\n    }\n    for (int x : arr) cout << x << " ";\n    cout << endl;\n    return 0;\n}`,
+      },
+      visualFocusHint: 'Watch `arr` elements swap while `left` and `right` pointers move inward.',
+    };
+  }
+
+  if (presetId === 'recursion-stack') {
+    return {
+      id: `playground-recursion-${Date.now().toString(36)}`,
+      archetypeId: 'playground-recursion-stack',
+      seed,
+      title: 'Recursion & Call-Stack Demo',
+      topic: 'Dynamic Programming',
+      difficulty: 'easy',
+      isCustom: true,
+      description:
+        'Test recursive helper functions and inspect how stack frames push, hold local parameters (`n`, `res`), and return step-by-step.',
+      constraints: ['Try changing `n` or adding memoization'],
+      hints: ['Use Step Trace or Visualise & Memory to watch recursion frames stack up.'],
+      methodName: 'solve',
+      params: [{ name: 'n', pyType: 'int', jsType: 'number' }],
+      returnType: { py: 'int', js: 'number', ts: 'number', java: 'int', c: 'int', cpp: 'int' },
+      testCases: [makeCase('c1', 'Case 1', [{ name: 'n', value: '5' }], '5')],
+      hiddenTestCases: [],
+      defaultStdin: '5',
+      starterCode: {
+        python: `class Solution:\n    def solve(self, n: int) -> int:\n        if n <= 1:\n            return n\n        return self.solve(n - 1) + self.solve(n - 2)`,
+        javascript: `function solve(n) {\n  if (n <= 1) return n;\n  return solve(n - 1) + solve(n - 2);\n}`,
+        typescript: `function solve(n: number): number {\n  if (n <= 1) return n;\n  return solve(n - 1) + solve(n - 2);\n}`,
+        java: `class Solution {\n    public int solve(int n) {\n        if (n <= 1) return n;\n        return solve(n - 1) + solve(n - 2);\n    }\n}`,
+        c: `int solve(int n) {\n    if (n <= 1) return n;\n    return solve(n - 1) + solve(n - 2);\n}`,
+        cpp: `class Solution {\npublic:\n    int solve(int n) {\n        if (n <= 1) return n;\n        return solve(n - 1) + solve(n - 2);\n    }\n};`,
+      },
+      consoleStarterCode: {
+        python: `def fib(n):\n    if n <= 1:\n        return n\n    left = fib(n - 1)\n    right = fib(n - 2)\n    return left + right\n\nans = fib(5)\nprint("fib(5) =", ans)`,
+        javascript: `function fib(n) {\n  if (n <= 1) return n;\n  const left = fib(n - 1);\n  const right = fib(n - 2);\n  return left + right;\n}\n\nconst ans = fib(5);\nconsole.log("fib(5) =", ans);`,
+        typescript: `function fib(n: number): number {\n  if (n <= 1) return n;\n  const left: number = fib(n - 1);\n  const right: number = fib(n - 2);\n  return left + right;\n}\n\nconst ans: number = fib(5);\nconsole.log("fib(5) =", ans);`,
+        java: `public class Main {\n    static int fib(int n) {\n        if (n <= 1) return n;\n        int left = fib(n - 1);\n        int right = fib(n - 2);\n        return left + right;\n    }\n    public static void main(String[] args) {\n        int ans = fib(5);\n        System.out.println("fib(5) = " + ans);\n    }\n}`,
+        c: `#include <stdio.h>\n\nint fib(int n) {\n    if (n <= 1) return n;\n    int left = fib(n - 1);\n    int right = fib(n - 2);\n    return left + right;\n}\n\nint main() {\n    int ans = fib(5);\n    printf("fib(5) = %d\\n", ans);\n    return 0;\n}`,
+        cpp: `#include <iostream>\nusing namespace std;\n\nint fib(int n) {\n    if (n <= 1) return n;\n    int left = fib(n - 1);\n    int right = fib(n - 2);\n    return left + right;\n}\n\nint main() {\n    int ans = fib(5);\n    cout << "fib(5) = " << ans << endl;\n    return 0;\n}`,
+      },
+      visualFocusHint: 'Watch `fib(n)` push new frames onto the Call Stack panel.',
+    };
+  }
+
+  // Blank Scratchpad
+  return {
+    id: `playground-blank-${Date.now().toString(36)}`,
+    archetypeId: 'playground-blank',
+    seed,
+    title: 'Blank Playground File',
+    topic: 'Arrays & Hashing',
+    difficulty: 'easy',
+    isCustom: true,
+    description:
+      'Clean blank scratchpad. Write any code from scratch or paste a random problem statement here to test, debug, and visualise.',
+    constraints: ['Supports all 6 languages + optional stdin'],
+    hints: ['Write your code on the right and click Run, Debug, or Visualise.'],
+    methodName: 'solve',
+    params: [{ name: 'nums', pyType: 'List[int]', jsType: 'number[]' }],
+    returnType: { py: 'int', js: 'number', ts: 'number', java: 'int', c: 'int', cpp: 'int' },
+    testCases: [makeCase('c1', 'Case 1', [{ name: 'nums', value: '[1, 2, 3]' }], '6')],
+    hiddenTestCases: [],
+    defaultStdin: '',
+    starterCode: {
+      python: `class Solution:\n    def solve(self, nums: List[int]) -> int:\n        pass`,
+      javascript: `function solve(nums) {\n  // Write your solution here\n}`,
+      typescript: `function solve(nums: number[]): number {\n  // Write your solution here\n  return 0;\n}`,
+      java: `class Solution {\n    public int solve(int[] nums) {\n        return 0;\n    }\n}`,
+      c: `int solve(int* nums, int numsSize) {\n    return 0;\n}`,
+      cpp: `class Solution {\npublic:\n    int solve(vector<int>& nums) {\n        return 0;\n    }\n};`,
+    },
+    consoleStarterCode: {
+      python: `# Write any Python code here\n`,
+      javascript: `// Write any JavaScript code here\n`,
+      typescript: `// Write any TypeScript code here\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        // Write your Java code here\n    }\n}`,
+      c: `#include <stdio.h>\n\nint main() {\n    // Write your C code here\n    return 0;\n}`,
+      cpp: `#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write your C++ code here\n    return 0;\n}`,
+    },
+    visualFocusHint: 'Add code and click Visualise or Debug to trace execution line by line.',
+  };
+}

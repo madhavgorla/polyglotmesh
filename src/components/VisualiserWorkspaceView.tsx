@@ -116,7 +116,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
                 onClick={onOpenRandomStudio}
                 className="px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-emerald-300 border border-emerald-500/40 font-medium text-sm transition-colors whitespace-nowrap shrink-0"
               >
-                Random Studio IDE
+                Open Playground
               </button>
             )}
           </div>

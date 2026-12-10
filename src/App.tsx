@@ -85,7 +85,7 @@ export default function App() {
   const [appMode, setAppMode] = useState<AppMode>('home');
   const [selectedProblem, setSelectedProblem] = useState<AlgorithmProblem>(ALGORITHM_PROBLEMS[0]);
   const [solverLang, setSolverLang] = useState<SolverLanguage>('python');
-  const [studioExecMode, setStudioExecMode] = useState<'judge' | 'console'>('judge');
+  const [studioExecMode, setStudioExecMode] = useState<'judge' | 'console'>('console');
   const [solverInitialTab, setSolverInitialTab] = useState<'description' | 'visualiser'>('description');
   const [solvedIds, setSolvedIds] = useState<string[]>(readStoredSolvedIds);
   const [solveTimestamps, setSolveTimestamps] = useState<Record<string, string>>(readStoredTimestamps);
@@ -309,7 +309,7 @@ export default function App() {
     openProblemInSolver(random, solverLang);
   };
 
-  const openRandomStudio = (mode: 'judge' | 'console' = 'judge') => {
+  const openRandomStudio = (mode: 'judge' | 'console' = 'console') => {
     setStudioExecMode(mode);
     setAppMode('random-studio');
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -350,7 +350,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }}
       onOpenRandomUnsolved={tryRandomProblem}
-      onOpenRandomStudio={() => openRandomStudio('judge')}
+      onOpenRandomStudio={() => openRandomStudio('console')}
     />
   );
 
@@ -541,7 +541,7 @@ export default function App() {
           latestMockOAResult={latestMockOAResult}
           onStartMockOA={startMockOASession}
           onDismissMockOAResult={() => setLatestMockOAResult(null)}
-          onOpenRandomStudio={() => openRandomStudio('judge')}
+          onOpenRandomStudio={() => openRandomStudio('console')}
           onGoHome={() => {
             setAppMode('home');
             window.scrollTo({ top: 0, behavior: 'instant' });
@@ -682,10 +682,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => openRandomStudio('judge')}
+              onClick={() => openRandomStudio('console')}
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              Random Studio
+              Playground
             </button>
             <button
               type="button"
@@ -730,7 +730,7 @@ export default function App() {
       <main className="flex-1">
         <VisualiserWorkspaceView
           onTryRandomProblem={tryRandomProblem}
-          onOpenRandomStudio={() => openRandomStudio('judge')}
+          onOpenRandomStudio={() => openRandomStudio('console')}
           onExploreProblems={() => {
             setPresetTopic('All');
             setPresetDifficulty('all');

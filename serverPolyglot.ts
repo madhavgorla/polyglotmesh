@@ -2128,18 +2128,30 @@ static void __pm_dbg_print_str(const char* s) {
   fputc('"', stderr);
 }
 
+static void __pm_p_int(long long x) { fprintf(stderr, "%lld", x); }
+static void __pm_p_uint(unsigned long long x) { fprintf(stderr, "%llu", x); }
+static void __pm_p_dbl(double x) { fprintf(stderr, "%g", x); }
+static void __pm_p_bool(_Bool x) { fprintf(stderr, "%s", x ? "true" : "false"); }
+static void __pm_p_char(char x) { fprintf(stderr, "\\"%c\\"", x); }
+static void __pm_p_ptr(const void* p) { fprintf(stderr, p ? "\\"ptr\\"" : "null"); }
+
 #define __pm_dbg_p(v) _Generic((v), \\
-  int: fprintf(stderr, "%d", (int)(v)), \\
-  long: fprintf(stderr, "%ld", (long)(v)), \\
-  long long: fprintf(stderr, "%lld", (long long)(v)), \\
-  double: fprintf(stderr, "%g", (double)(v)), \\
-  float: fprintf(stderr, "%g", (double)(v)), \\
-  _Bool: fprintf(stderr, "%s", (v) ? "true" : "false"), \\
-  char: fprintf(stderr, "\\"%c\\"", (char)(v)), \\
-  char*: __pm_dbg_print_str((const char*)(uintptr_t)(v)), \\
-  const char*: __pm_dbg_print_str((const char*)(uintptr_t)(v)), \\
-  default: fprintf(stderr, "\\"ref\\"") \\
-)
+  short: __pm_p_int, \\
+  int: __pm_p_int, \\
+  long: __pm_p_int, \\
+  long long: __pm_p_int, \\
+  unsigned short: __pm_p_uint, \\
+  unsigned int: __pm_p_uint, \\
+  unsigned long: __pm_p_uint, \\
+  unsigned long long: __pm_p_uint, \\
+  double: __pm_p_dbl, \\
+  float: __pm_p_dbl, \\
+  _Bool: __pm_p_bool, \\
+  char: __pm_p_char, \\
+  char*: __pm_dbg_print_str, \\
+  const char*: __pm_dbg_print_str, \\
+  default: __pm_p_ptr \\
+)(v)
 `;
 }
 
@@ -2163,13 +2175,27 @@ function extractSimpleCDeclNames(stmt: string, isCpp: boolean): Array<{ name: st
   const rest = isCpp ? m[1] : m[2];
   const out: Array<{ name: string; cType: string }> = [];
   let depth = 0;
+  let inStr: string | null = null;
   let part = '';
   const parts: string[] = [];
   for (let i = 0; i < rest.length; i++) {
     const ch = rest[i];
-    if (ch === '(' || ch === '[' || ch === '{' || ch === '<') depth++;
-    else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') depth = Math.max(0, depth - 1);
-    else if (ch === ',' && depth === 0) {
+    if (inStr) {
+      part += ch;
+      if (ch === '\\' && i + 1 < rest.length) {
+        part += rest[++i];
+      } else if (ch === inStr) {
+        inStr = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = ch;
+    } else if (ch === '(' || ch === '[' || ch === '{' || ch === '<') {
+      depth++;
+    } else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') {
+      depth = Math.max(0, depth - 1);
+    } else if (ch === ',' && depth === 0) {
       parts.push(part);
       part = '';
       continue;
