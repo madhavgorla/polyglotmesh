@@ -6,6 +6,7 @@ import http from 'http';
 import { spawn, execFileSync } from 'child_process';
 import vm from 'vm';
 import fs from 'fs';
+import os from 'os';
 import * as acorn from 'acorn';
 import {
   EXTRA_RUNTIMES,
@@ -25,7 +26,10 @@ import {
   checkJavaFallbackSyntax
 } from './serverJavaFallback.ts';
 
-const __filename = fileURLToPath(import.meta.url);
+const __filename =
+  typeof import.meta !== 'undefined' && import.meta.url
+    ? fileURLToPath(import.meta.url)
+    : path.join(process.cwd(), 'server.ts');
 const __dirname = path.dirname(__filename);
 
 const app = express();
@@ -187,8 +191,14 @@ async function tryGraalVmBackend<T = any>(
   }
 }
 
-// Persistent JSON store in .data/polyglotmesh-store.json so scripts & history survive restarts
-const DATA_DIR = path.join(__dirname, '.data');
+const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT
+);
+
+// Persistent JSON store in .data/polyglotmesh-store.json (or /tmp in serverless environments)
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'polyglotmesh-data')
+  : path.join(__dirname, '.data');
 const STORE_FILE = path.join(DATA_DIR, 'polyglotmesh-store.json');
 
 const DEFAULT_SCRIPTS: SavedScript[] = [
@@ -2261,6 +2271,22 @@ app.post('/api/execute', async (req: Request, res: Response) => {
 
     // Python execution via isolated Python 3 process (-I isolated mode) with real memory & timing
     if (normalizedLang === 'python') {
+      if (!RUNTIME_AVAILABILITY.python) {
+        const elapsed = Date.now() - startTime;
+        const msg =
+          'Runtime Unavailable: Python 3 is not installed in this serverless container. ' +
+          'JavaScript, TypeScript, and Java run in-process on Netlify; configure GRAALVM_BACKEND_URL to run Python, C, and C++ remotely.';
+        recordHistory(executionId, normalizedLang, code, '', msg, elapsed, false, 'Python Runtime Check');
+        return res.json({
+          success: false,
+          executionId,
+          language: normalizedLang,
+          output: '',
+          error: msg,
+          executionTimeMs: elapsed,
+          engine: 'Python 3 Runtime Registry'
+        });
+      }
       const pyRunnerWrapper = `
 import sys, time, tracemalloc, json
 try:
@@ -2335,7 +2361,28 @@ if __err_code != 0:
         stderrData += chunk.toString();
       });
 
+      let settled = false;
+      pyProcess.on('error', (spawnErr) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const msg = `Python Runtime Error: ${spawnErr.message}`;
+        recordHistory(executionId, normalizedLang, code, '', msg, elapsed, false, 'Python 3 Runtime');
+        return res.json({
+          success: false,
+          executionId,
+          language: normalizedLang,
+          output: '',
+          error: msg,
+          executionTimeMs: elapsed,
+          engine: 'Python 3 Runtime Registry'
+        });
+      });
+
       pyProcess.on('close', (exitCode) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         const wallElapsed = Math.max(1, Date.now() - startTime);
         const markerMatch = stdoutData.match(/\n?__PM_EXEC_METRICS__=(\{[^\n]+\})\s*$/);
@@ -4193,4 +4240,8 @@ async function startServer() {
   });
 }
 
-startServer();
+export { app };
+
+if (!IS_SERVERLESS) {
+  startServer();
+}
