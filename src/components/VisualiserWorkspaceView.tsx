@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { Play, Eye, Upload, Code2, ArrowRight, Coins } from 'lucide-react';
+import { Play, Eye, Upload, Code2, ArrowRight } from 'lucide-react';
 import { TwoSumVisualizer } from './visualizer/TwoSumVisualizer';
 import { AlgorithmIllustrations } from './visualizer/AlgorithmIllustrations';
 import { ALGORITHM_PROBLEMS, AlgorithmProblem } from '../data/visualizerProblems';
 import { BTECH_STUDENT_TRACKS, BTechTrack } from '../data/btechTracks';
-import { GOODIES_CATALOG } from '../data/goodiesCatalog';
 import { SolverLanguage, SupportedLanguage } from '../types';
 
 interface VisualiserWorkspaceViewProps {
   onTryRandomProblem: () => void;
   onOpenRandomStudio?: () => void;
   onExploreProblems: () => void;
-  onOpenGoodies: () => void;
   onOpenLeaderboard: () => void;
   onSelectTrack: (track: BTechTrack) => void;
   onOpenProblem: (
@@ -40,7 +38,6 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
   onTryRandomProblem,
   onOpenRandomStudio,
   onExploreProblems,
-  onOpenGoodies,
   onSelectTrack,
   onOpenProblem
 }) => {
@@ -60,12 +57,6 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
     onOpenProblem(found, solverLang, 'description');
   };
 
-  const spotlightGoodies = [
-    GOODIES_CATALOG[0],
-    GOODIES_CATALOG[1],
-    GOODIES_CATALOG[5],
-  ];
-
   return (
     <div className="space-y-20 pb-20 max-w-[1200px] mx-auto px-4 sm:px-6">
       {/* 1. B.Tech Engineering Hero Section */}
@@ -77,7 +68,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
 
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08] text-white text-balance">
             Master DSA, ace campus placements{' '}
-            <span className="text-emerald-400">&amp; claim campus gear</span>
+            <span className="text-emerald-400">&amp; crack top interviews</span>
           </h1>
 
           <ul className="space-y-2.5 text-[15px] text-neutral-300">
@@ -91,7 +82,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
             </li>
             <li className="flex items-start gap-3">
               <span className="text-emerald-400 font-mono text-xs mt-1 select-none" aria-hidden="true">03.</span>
-              <span>Collect coins daily, climb the Top 10, and redeem hoodies &amp; keycaps</span>
+              <span>Collect coins daily, earn achievement badges, and climb the Top 10</span>
             </li>
           </ul>
 
@@ -311,64 +302,6 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
 
       {/* 4. Animated Illustrations 2x2 Gallery */}
       <AlgorithmIllustrations onImplement={handleImplementByTitle} />
-
-      {/* 5. B.Tech Campus Goodies Spotlight */}
-      <section id="goodies-spotlight" className="scroll-mt-20 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Turn Solved Problems into Campus Goodies
-            </h2>
-            <p className="text-sm text-neutral-400 max-w-2xl">
-              Every daily check-in and accepted solution credits spendable coins—redeem desk gear, notebooks, keycaps, and heavyweight hoodies without losing your leaderboard rank.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenGoodies}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>Open Goodies Store</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {spotlightGoodies.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={onOpenGoodies}
-              className="text-left rounded-xl border border-neutral-800 bg-[#0d0d10] overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 hover:border-neutral-700"
-            >
-              <div className="aspect-[4/3] w-full bg-[#131317] overflow-hidden">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="text-[11px] font-medium text-neutral-500">
-                    {item.category} · {item.tag}
-                  </div>
-                  <div className="text-sm font-semibold text-white">{item.title}</div>
-                </div>
-                <div className="pt-2 border-t border-neutral-800/80 flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-amber-300">
-                    <Coins className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-                    {item.priceCoins} coins
-                  </span>
-                  <span className="text-emerald-400 font-medium">Redeem in store</span>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
     </div>
   );
 };

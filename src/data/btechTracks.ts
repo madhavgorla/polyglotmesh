@@ -7,7 +7,7 @@ export interface BTechTrack {
   outcome: string;
   filterTopic?: string;
   filterDifficulty?: 'all' | 'easy' | 'medium' | 'hard';
-  actionType: 'problems' | 'leaderboard' | 'goodies' | 'solve-main';
+  actionType: 'problems' | 'leaderboard' | 'solve-main';
   ctaLabel: string;
 }
 
@@ -49,14 +49,14 @@ export const BTECH_STUDENT_TRACKS: BTechTrack[] = [
     ctaLabel: 'Launch Sandbox IDE',
   },
   {
-    id: 'coins-goodies',
+    id: 'coins-leaderboard',
     number: '04.',
-    title: 'Streaks, Rank & Campus Goodies',
+    title: 'Streaks, Coins & Top 10 Rank',
     semesterTag: 'Daily Login + Problem Rewards',
     summary:
-      'Collect coins for daily logins and solved problems, climb the Top 10 Leaderboard, and redeem real B.Tech gear.',
-    outcome: '60–450 coin goodies without losing leaderboard rank',
-    actionType: 'goodies',
-    ctaLabel: 'Browse Goodies Store',
+      'Collect coins for daily check-ins and solved problems, unlock profile badges, and compete on the live Top 10 Leaderboard.',
+    outcome: '+20 to +75 coins per solve + achievement badges',
+    actionType: 'leaderboard',
+    ctaLabel: 'Open Leaderboard',
   },
 ];

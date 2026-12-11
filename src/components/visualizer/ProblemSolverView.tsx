@@ -139,7 +139,6 @@ interface ProblemSolverViewProps {
   coinState?: CoinRewardsState;
   onClaimDailyLogin?: () => void;
   onOpenLeaderboard?: () => void;
-  onOpenGoodies?: () => void;
   onOpenProfile?: () => void;
   initialLanguage?: SolverLanguage;
   initialTab?: 'description' | 'visualiser';
@@ -252,7 +251,6 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   coinState,
   onClaimDailyLogin,
   onOpenLeaderboard,
-  onOpenGoodies,
   onOpenProfile,
   initialLanguage = 'python',
   initialTab = 'description',
@@ -1644,7 +1642,6 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             coinState={coinState ?? readStoredCoinState()}
             onClaimDaily={onClaimDailyLogin}
             onOpenLeaderboard={onOpenLeaderboard}
-            onOpenGoodies={onOpenGoodies}
             onOpenProfile={onOpenProfile}
           />
           <DailyStreakCounter

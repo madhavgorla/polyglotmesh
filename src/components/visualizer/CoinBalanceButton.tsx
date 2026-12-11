@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Coins, ShoppingBag, Trophy, User } from 'lucide-react';
+import { ArrowRight, Check, Coins, Trophy, User } from 'lucide-react';
 import {
   CoinRewardsState,
   DAILY_CHALLENGE_BONUS_COINS,
@@ -12,7 +12,6 @@ interface CoinBalanceButtonProps {
   coinState: CoinRewardsState;
   onClaimDaily?: () => void;
   onOpenLeaderboard?: () => void;
-  onOpenGoodies?: () => void;
   onOpenProfile?: () => void;
   align?: 'left' | 'right';
 }
@@ -31,7 +30,6 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
   coinState,
   onClaimDaily,
   onOpenLeaderboard,
-  onOpenGoodies,
   onOpenProfile,
   align = 'right',
 }) => {
@@ -200,7 +198,7 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
             )}
           </div>
 
-          {(onOpenGoodies || onOpenLeaderboard || onOpenProfile) && (
+          {(onOpenLeaderboard || onOpenProfile) && (
             <div className="p-2.5 border-t border-neutral-800/80 bg-[#0d0d10] space-y-1.5">
               {onOpenProfile && (
                 <button
@@ -216,22 +214,6 @@ export const CoinBalanceButton: React.FC<CoinBalanceButtonProps> = ({
                     <span>Student Profile &amp; Badges</span>
                   </span>
                   <ArrowRight className="w-3.5 h-3.5 text-neutral-500" />
-                </button>
-              )}
-              {onOpenGoodies && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    onOpenGoodies();
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-300 font-medium transition-colors"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Redeem B.Tech Goodies</span>
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
               {onOpenLeaderboard && (

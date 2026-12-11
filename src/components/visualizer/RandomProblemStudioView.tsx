@@ -128,7 +128,6 @@ interface RandomProblemStudioViewProps {
   onClaimDailyLogin?: () => void;
   onOpenProblems: () => void;
   onOpenLeaderboard?: () => void;
-  onOpenGoodies?: () => void;
   onOpenProfile?: () => void;
   onGoHome: () => void;
   onOpenCommandPalette?: () => void;
@@ -245,7 +244,6 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
   onClaimDailyLogin,
   onOpenProblems,
   onOpenLeaderboard,
-  onOpenGoodies,
   onOpenProfile,
   onGoHome,
   onOpenCommandPalette,
@@ -986,7 +984,6 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             coinState={resolvedCoins}
             onClaimDaily={onClaimDailyLogin}
             onOpenLeaderboard={onOpenLeaderboard}
-            onOpenGoodies={onOpenGoodies}
             onOpenProfile={onOpenProfile}
           />
         </div>

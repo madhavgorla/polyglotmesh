@@ -8,7 +8,6 @@ import { ALGORITHM_PROBLEMS, AlgorithmProblem } from './data/visualizerProblems'
 import { GeneratedRandomProblem } from './utils/randomProblemGenerator';
 import { getDailyChallengeProblem } from './data/problemInsights';
 import { BTechTrack } from './data/btechTracks';
-import { GoodieOrderRecord } from './data/goodiesCatalog';
 import { SolverLanguage } from './types';
 import {
   computeStreakFromDates,
@@ -24,7 +23,6 @@ import {
   CoinTransaction,
   readStoredCoinState,
   saveCoinState,
-  spendCoinsForGoodie,
 } from './utils/coinRewards';
 import {
   ActiveMockOASession,
@@ -360,12 +358,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const openGoodiesView = () => {
-    setExplorerTab('goodies');
-    setAppMode('problems');
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  };
-
   const openMockOAView = () => {
     setExplorerTab('oa');
     setAppMode('problems');
@@ -469,10 +461,6 @@ export default function App() {
   };
 
   const handleSelectBTechTrack = (track: BTechTrack) => {
-    if (track.actionType === 'goodies') {
-      openGoodiesView();
-      return;
-    }
     if (track.actionType === 'leaderboard') {
       openLeaderboardView();
       return;
@@ -488,26 +476,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleGoodieRedeemed = ({ order }: { order: GoodieOrderRecord }) => {
-    const result = spendCoinsForGoodie(coinState, {
-      goodieTitle: order.goodieTitle,
-      priceCoins: order.priceCoins,
-      variant: order.variant,
-      orderId: order.orderId,
-    });
-    if (result) {
-      saveCoinState(result.nextState);
-      setCoinState(result.nextState);
-    }
-  };
-
   const handleUpdateUsername = (username: string) => {
     const cleaned = username.trim().slice(0, 28);
     if (!cleaned) return;
     setPlayerProfile((prev) => ({ ...prev, username: cleaned }));
   };
 
-  // Mode 2: Dedicated Problems Explorer, Leaderboard & Goodies Store
+  // Mode 2: Dedicated Problems Explorer & Leaderboard
   if (appMode === 'problems') {
     return (
       <>
@@ -531,7 +506,6 @@ export default function App() {
           initialDifficultyFilter={presetDifficulty}
           onChangeTab={setExplorerTab}
           onUpdateUsername={handleUpdateUsername}
-          onRedeemGoodie={handleGoodieRedeemed}
           onClaimDailyLogin={handleClaimDailyLogin}
           onToggleSolved={handleToggleSolved}
           onResetProgress={handleResetProgress}
@@ -574,7 +548,6 @@ export default function App() {
             window.scrollTo({ top: 0, behavior: 'instant' });
           }}
           onOpenLeaderboard={openLeaderboardView}
-          onOpenGoodies={openGoodiesView}
           onOpenProfile={openProfileView}
           onGoHome={() => {
             setAppMode('home');
@@ -606,7 +579,6 @@ export default function App() {
           coinState={coinState}
           onClaimDailyLogin={handleClaimDailyLogin}
           onOpenLeaderboard={openLeaderboardView}
-          onOpenGoodies={openGoodiesView}
           onOpenProfile={openProfileView}
           initialLanguage={solverLang}
           initialTab={solverInitialTab}
@@ -701,13 +673,6 @@ export default function App() {
             >
               Leaderboard
             </button>
-            <button
-              type="button"
-              onClick={openGoodiesView}
-              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              Goodies
-            </button>
           </nav>
 
           <div className="flex items-center shrink-0">
@@ -738,7 +703,6 @@ export default function App() {
             setAppMode('problems');
             window.scrollTo({ top: 0, behavior: 'instant' });
           }}
-          onOpenGoodies={openGoodiesView}
           onOpenLeaderboard={openLeaderboardView}
           onSelectTrack={handleSelectBTechTrack}
           onOpenProblem={(prob, lang, tab) => openProblemInSolver(prob, lang || 'python', tab || 'description')}
@@ -747,7 +711,7 @@ export default function App() {
 
       <footer className="border-t border-neutral-900 px-6 py-6 text-xs text-neutral-500">
         <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Leaderboard &amp; Campus Goodies</span>
+          <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Playground &amp; Leaderboard</span>
           <div className="flex items-center gap-5">
             <button
               type="button"
@@ -758,10 +722,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={openGoodiesView}
+              onClick={openLeaderboardView}
               className="text-neutral-400 hover:text-white transition-colors"
             >
-              Goodies Store
+              Leaderboard
             </button>
             <button
               type="button"

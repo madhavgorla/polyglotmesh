@@ -8,7 +8,6 @@ import {
   Check,
   ArrowRight,
   Trophy,
-  ShoppingBag,
   Timer,
   BookOpen,
   User,
@@ -16,12 +15,10 @@ import {
 } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
-import { GoodieOrderRecord } from '../../data/goodiesCatalog';
 import { UserProgressDashboard } from './UserProgressDashboard';
 import { DailyStreakCounter } from './DailyStreakCounter';
 import { CoinBalanceButton } from './CoinBalanceButton';
 import { LeaderboardPanel } from './LeaderboardPanel';
-import { GoodiesStoreView } from './GoodiesStoreView';
 import { MockOAView } from './MockOAView';
 import { DSAPlaybookView } from './DSAPlaybookView';
 import { ProfileView } from './ProfileView';
@@ -45,7 +42,7 @@ import {
   readUnlockedBadges,
 } from '../../utils/badges';
 
-export type ExplorerTab = 'problems' | 'oa' | 'playbook' | 'leaderboard' | 'goodies' | 'profile';
+export type ExplorerTab = 'problems' | 'oa' | 'playbook' | 'leaderboard' | 'profile';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
@@ -62,7 +59,6 @@ interface ProblemsExplorerViewProps {
   initialDifficultyFilter?: 'all' | 'easy' | 'medium' | 'hard';
   onChangeTab?: (tab: ExplorerTab) => void;
   onUpdateUsername?: (username: string) => void;
-  onRedeemGoodie?: (params: { order: GoodieOrderRecord }) => void;
   onClaimDailyLogin?: () => void;
   onToggleSolved?: (problemId: string) => void;
   onResetProgress?: () => void;
@@ -144,7 +140,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   initialDifficultyFilter,
   onChangeTab,
   onUpdateUsername,
-  onRedeemGoodie,
   onClaimDailyLogin,
   onToggleSolved,
   onResetProgress,
@@ -339,19 +334,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setCurrentTab('goodies')}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                currentTab === 'goodies'
-                  ? 'bg-neutral-800/80 text-white'
-                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
-              }`}
-            >
-              <ShoppingBag className="w-4 h-4 text-emerald-400 shrink-0" />
-              {sidebarOpen && <span className="whitespace-nowrap">Goodies Store</span>}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setCurrentTab('profile')}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                 currentTab === 'profile'
@@ -409,8 +391,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                     ? 'DSA Playbook'
                     : currentTab === 'leaderboard'
                     ? 'Leaderboard'
-                    : currentTab === 'goodies'
-                    ? 'Goodies Store'
                     : currentTab === 'profile'
                     ? 'Profile'
                     : 'Problems'}
@@ -482,19 +462,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={currentTab === 'goodies'}
-                  onClick={() => setCurrentTab('goodies')}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-                    currentTab === 'goodies'
-                      ? 'bg-neutral-800 text-white'
-                      : 'text-neutral-400 hover:text-neutral-200'
-                  }`}
-                >
-                  Goodies
-                </button>
-                <button
-                  type="button"
-                  role="tab"
                   aria-selected={currentTab === 'profile'}
                   onClick={() => setCurrentTab('profile')}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
@@ -513,7 +480,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   coinState={resolvedCoins}
                   onClaimDaily={onClaimDailyLogin}
                   onOpenLeaderboard={() => setCurrentTab('leaderboard')}
-                  onOpenGoodies={() => setCurrentTab('goodies')}
                   onOpenProfile={() => setCurrentTab('profile')}
                   align="left"
                 />
@@ -608,14 +574,6 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               solvedIds={solvedIds}
               onSelectProblem={onSelectProblem}
             />
-          ) : currentTab === 'goodies' ? (
-            <GoodiesStoreView
-              coinBalance={resolvedCoins.balance}
-              totalEarned={resolvedCoins.totalEarned}
-              profile={resolvedProfile}
-              onRedeemSuccess={({ order }) => onRedeemGoodie?.({ order })}
-              onGoToProblems={() => setCurrentTab('problems')}
-            />
           ) : currentTab === 'leaderboard' ? (
             <div className="space-y-6">
               <LeaderboardPanel
@@ -633,10 +591,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setCurrentTab('goodies')}
+                  onClick={() => setCurrentTab('profile')}
                   className="text-emerald-400 hover:text-emerald-300 font-medium whitespace-nowrap transition-colors"
                 >
-                  Redeem coins in Goodies Store
+                  View Profile &amp; Badges
                 </button>
               </div>
             </div>
