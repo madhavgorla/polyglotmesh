@@ -25,6 +25,13 @@ import {
   buildJavaWrappedJs,
   checkJavaFallbackSyntax
 } from './serverJavaFallback.ts';
+import {
+  checkPythonWasmSyntax,
+  debugPythonWasm,
+  executePythonWasm,
+  interopPythonWasm,
+  judgePythonWasm
+} from './serverPythonWasm.ts';
 
 const __filename =
   typeof import.meta !== 'undefined' && import.meta.url
@@ -109,7 +116,7 @@ const PYTHON_CMD: string | null = checkCommandAvailable('python3')
 const RUNTIME_AVAILABILITY = {
   javascript: true, // Isolated Node.js VM runtime
   typescript: EXTRA_RUNTIMES.typescript,
-  python: Boolean(PYTHON_CMD),
+  python: true, // Native python3 -I when present, or Pyodide CPython 3.13 WASM runtime
   java: EXTRA_RUNTIMES.java,
   c: EXTRA_RUNTIMES.c,
   cpp: EXTRA_RUNTIMES.cpp,
@@ -506,7 +513,8 @@ except Exception as e:
 `;
 
     if (!PYTHON_CMD) {
-      return res.json({ valid: true, errors: [] });
+      const wasmSyn = await checkPythonWasmSyntax(code);
+      return res.json(wasmSyn);
     }
     const py = spawn(PYTHON_CMD, ['-c', checkScript]);
     let stdout = '';
@@ -1530,16 +1538,10 @@ app.post('/api/debug', async (req: Request, res: Response) => {
     }
   }
 
-  // Python Debugger via sys.settrace inside isolated python3 -I
-  if (!RUNTIME_AVAILABILITY.python) {
-    return res.status(503).json({
-      success: false,
-      language: 'python',
-      steps: [],
-      runtimeError: { type: 'RuntimeUnavailable', message: 'python3 not installed in container', line: 1 },
-      finalOutput: '',
-      executionTimeMs: 0
-    });
+  // Python Debugger via sys.settrace inside isolated python3 -I (or Pyodide WASM when native python3 is absent)
+  if (!PYTHON_CMD) {
+    const wasmDbg = await debugPythonWasm(code, stdinText, deadline);
+    return res.json(wasmDbg);
   }
 
   const pyDebugHarness = `
@@ -2269,22 +2271,40 @@ app.post('/api/execute', async (req: Request, res: Response) => {
       }
     }
 
-    // Python execution via isolated Python 3 process (-I isolated mode) with real memory & timing
+    // Python execution via isolated Python 3 process (or Pyodide WASM when native python3 is absent)
     if (normalizedLang === 'python') {
-      if (!RUNTIME_AVAILABILITY.python) {
-        const elapsed = Date.now() - startTime;
-        const msg =
-          'Runtime Unavailable: Python 3 is not installed in this serverless container. ' +
-          'JavaScript, TypeScript, and Java run in-process on Netlify; configure GRAALVM_BACKEND_URL to run Python, C, and C++ remotely.';
-        recordHistory(executionId, normalizedLang, code, '', msg, elapsed, false, 'Python Runtime Check');
+      if (!PYTHON_CMD) {
+        const wasmExec = await executePythonWasm(code, stdinText, deadline);
+        recordHistory(
+          executionId,
+          normalizedLang,
+          code,
+          wasmExec.output,
+          wasmExec.error,
+          wasmExec.executionTimeMs,
+          wasmExec.success,
+          wasmExec.engine,
+          wasmExec.peakMemoryKb,
+          wasmExec.memoryUsedMb
+        );
         return res.json({
-          success: false,
+          success: wasmExec.success,
           executionId,
           language: normalizedLang,
-          output: '',
-          error: msg,
-          executionTimeMs: elapsed,
-          engine: 'Python 3 Runtime Registry'
+          output: wasmExec.output,
+          error: wasmExec.error,
+          executionTimeMs: wasmExec.executionTimeMs,
+          memoryUsedMb: wasmExec.memoryUsedMb,
+          peakMemoryKb: wasmExec.peakMemoryKb,
+          engine: wasmExec.engine,
+          telemetry: wasmExec.telemetry,
+          sandboxAudit: {
+            hostAccessDenied: true,
+            ioDenied: true,
+            networkDenied: true,
+            processDenied: true,
+            deadlineMs: deadline
+          }
         });
       }
       const pyRunnerWrapper = `
@@ -3255,16 +3275,31 @@ app.post('/api/judge', async (req: Request, res: Response) => {
   }
 
   // Python LeetCode Judge Runner
-  if (!RUNTIME_AVAILABILITY.python) {
-    return res.json({
-      verdict: 'Runtime Error',
-      passedCount: 0,
-      totalCount: safeCases.length,
-      runtimeMs: 0,
-      cases: [],
-      errorLine: 1,
-      errorMessage: 'Python 3 runtime is unavailable in this environment.'
-    });
+  if (!PYTHON_CMD) {
+    const wasmJudge = await judgePythonWasm(
+      {
+        code,
+        methodName,
+        unorderedReturn: Boolean(unorderedReturn),
+        dataStructureKind,
+        testCases: safeCases,
+        expectedPrintSubstring
+      },
+      deadline
+    );
+    recordHistory(
+      judgeExecId,
+      'python',
+      code,
+      `${wasmJudge.verdict || 'Executed'} (${wasmJudge.passedCount || 0}/${wasmJudge.totalCount || 0} cases)`,
+      wasmJudge.errorMessage || null,
+      wasmJudge.telemetry?.executionTimeMs ?? wasmJudge.runtimeMs ?? 1,
+      wasmJudge.verdict === 'Accepted',
+      wasmJudge.telemetry?.engine || 'Python 3.13 WASM Isolated Judge',
+      wasmJudge.telemetry?.peakMemoryKb ?? wasmJudge.peakMemoryKb,
+      wasmJudge.telemetry?.memoryUsedMb ?? wasmJudge.memoryUsedMb
+    );
+    return res.json(wasmJudge);
   }
 
   const pyJudgeScript = `
@@ -3815,7 +3850,7 @@ print(json.dumps({
 });
 
 // Module E: Cross-Language Pricing Map Exchange
-app.post('/api/interop/pricing', (req: Request, res: Response) => {
+app.post('/api/interop/pricing', async (req: Request, res: Response) => {
   const startTime = Date.now();
   const {
     guestLanguage = 'javascript',
@@ -3886,18 +3921,6 @@ app.post('/api/interop/pricing', (req: Request, res: Response) => {
   }
 
   if (lang === 'python') {
-    if (!RUNTIME_AVAILABILITY.python) {
-      return res.json({
-        success: false,
-        guestLanguage: 'python',
-        inputPricingMap,
-        transformedResult: null,
-        error: 'Python runtime unavailable in this environment.',
-        executionTimeMs: Date.now() - startTime,
-        interopMechanism: 'GraalPy ProxyObject.fromMap() (Java backend) / Isolated Subprocess'
-      });
-    }
-
     const userLogic =
       customGuestScript && String(customGuestScript).trim()
         ? String(customGuestScript)
@@ -3918,6 +3941,19 @@ result = {
     "finalTotal": final_total
 }
 `;
+
+    if (!PYTHON_CMD) {
+      const wasmInterop = await interopPythonWasm(inputPricingMap, userLogic);
+      return res.json({
+        success: wasmInterop.success,
+        guestLanguage: 'python',
+        inputPricingMap,
+        transformedResult: wasmInterop.transformedResult,
+        error: wasmInterop.error,
+        executionTimeMs: Date.now() - startTime,
+        interopMechanism: 'CPython 3.13 WASM Guest Bridge (GraalVM ProxyObject.fromMap() Compatible)'
+      });
+    }
 
     const runner = `
 import json, sys
@@ -4206,11 +4242,12 @@ app.post('/api/leaderboard/sync', (req: Request, res: Response) => {
 
 // Health & Runtime Availability Endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
+  const pyLabel = PYTHON_CMD ? 'Python 3' : 'Python 3.13 WASM';
   res.json({
     status: 'UP',
     platform: HAS_NATIVE_JAVA
-      ? 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, OpenJDK 17, GCC C11, G++ C++17)'
-      : 'PolyglotMesh Preview Runtime (Python 3, Node VM, esbuild TS, Java Sandbox, GCC C11, G++ C++17)',
+      ? `PolyglotMesh Runtime (${pyLabel}, Node VM, esbuild TS, OpenJDK, GCC/G++)`
+      : `PolyglotMesh Runtime (${pyLabel}, Node VM, esbuild TS, Java Sandbox)`,
     graalvmBackendConfigured: Boolean(GRAALVM_BACKEND_URL),
     supportedLanguages: ['javascript', 'typescript', 'python', 'java', 'c', 'cpp', 'ruby'],
     runtimes: RUNTIME_AVAILABILITY,

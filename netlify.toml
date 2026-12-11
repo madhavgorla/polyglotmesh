@@ -5,7 +5,8 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["esbuild", "vite"]
+  external_node_modules = ["esbuild", "vite", "pyodide"]
+  included_files = ["node_modules/pyodide/**"]
 
 [[redirects]]
   from = "/api/*"

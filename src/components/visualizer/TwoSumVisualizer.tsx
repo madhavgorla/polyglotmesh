@@ -507,6 +507,7 @@ export const TwoSumVisualizer: React.FC<TwoSumVisualizerProps> = ({ onImplement 
                 lineNumbers: 'on',
                 lineNumbersMinChars: 3,
                 folding: false,
+                wordWrap: 'on',
                 fontSize: 13,
                 lineHeight: 22,
                 fontFamily: "'JetBrains Mono', monospace",
