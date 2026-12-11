@@ -74,7 +74,7 @@ interface CardFooterProps {
 }
 
 const IllustrationCardFooter: React.FC<CardFooterProps> = ({ title, description, onImplement }) => (
-  <div className="pt-4 mt-4 border-t border-neutral-800/90 flex items-end justify-between gap-4">
+  <div className="pt-4 mt-4 border-t border-neutral-800/90 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
     <div className="space-y-1.5 min-w-0">
       <h3 className="text-base font-semibold text-white">{title}</h3>
       <p className="font-editorial text-[13.5px] text-neutral-400 leading-relaxed line-clamp-3">{description}</p>
@@ -82,7 +82,7 @@ const IllustrationCardFooter: React.FC<CardFooterProps> = ({ title, description,
     <button
       type="button"
       onClick={onImplement}
-      className="px-4 py-2 text-xs font-medium text-neutral-100 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
+      className="self-start sm:self-auto min-h-[38px] px-4 py-2 text-xs font-medium text-neutral-100 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
     >
       Implement
     </button>

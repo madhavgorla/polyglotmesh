@@ -200,8 +200,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         {/* 4-Column Metric Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 border-t border-neutral-800/80 divide-y md:divide-y-0 md:divide-x divide-neutral-800/80">
-          <div className="px-5 py-3.5">
+        <div className="grid grid-cols-2 md:grid-cols-4 border-t border-neutral-800/80 divide-x divide-y md:divide-y-0 divide-neutral-800/80">
+          <div className="px-4 sm:px-5 py-3.5">
             <div className="text-[11px] text-neutral-500">Problems Solved</div>
             <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-white">
               {metrics.totalSolved}

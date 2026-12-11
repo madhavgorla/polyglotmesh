@@ -262,6 +262,9 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
 
   const [codeByKey, setCodeByKey] = useState<Record<string, string>>({});
   const [leftTab, setLeftTab] = useState<'prompt' | 'visualiser' | 'trace'>('prompt');
+  const [mobilePane, setMobilePane] = useState<'prompt' | 'code' | 'visualiser'>(() =>
+    initialExecMode === 'console' ? 'code' : 'prompt'
+  );
   const [bottomTab, setBottomTab] = useState<'cases' | 'console' | 'telemetry' | 'history'>(
     initialExecMode === 'console' ? 'console' : 'cases'
   );
@@ -381,6 +384,8 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
     });
     setActivePreset(null);
     applyProblem(next);
+    setLeftTab('prompt');
+    setMobilePane('prompt');
   }, [topicFilter, difficultyFilter, problem.archetypeId, applyProblem]);
 
   const handleStartCustom = useCallback(() => {
@@ -566,6 +571,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
       setIsDebugging(true);
       setIsPlayingDebug(false);
       setLeftTab('visualiser');
+      setMobilePane('visualiser');
 
       const targetCase = testCases[options?.caseIdx ?? activeCaseIdx] || testCases[0];
       const traceSource =
@@ -649,6 +655,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
     async (isSubmit: boolean) => {
       if (isRunning || !code.trim()) return;
       setIsRunning(true);
+      setMobilePane('code');
       setBottomCollapsed(false);
       setPerfOverlayOpen(true);
 
@@ -845,12 +852,12 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
   const renderedTraceRows = useMemo(() => debugSteps.slice(0, 150), [debugSteps]);
 
   return (
-    <div className="h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col overflow-hidden">
+    <div className="min-h-dvh lg:h-dvh bg-[#0a0a0a] text-neutral-100 flex flex-col lg:overflow-hidden overflow-x-clip">
       <ConfettiBurst triggerKey={confettiTrigger} resetKey={problem.id} />
 
       {/* Studio Top Bar */}
-      <header className="h-13 shrink-0 bg-[#111113] border-b border-neutral-800/80 px-3 sm:px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="min-h-[52px] py-2 lg:py-0 lg:h-13 shrink-0 bg-[#111113] border-b border-neutral-800/80 px-3 sm:px-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 order-1">
           <button
             type="button"
             onClick={onOpenProblems}
@@ -873,7 +880,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             Playground &amp; Random Studio
           </span>
 
-          {/* Topic & Difficulty Generator Controls */}
+          {/* Topic & Difficulty Generator Controls (Desktop) */}
           <div className="hidden lg:flex items-center gap-1.5 ml-2">
             <select
               aria-label="Random topic filter"
@@ -903,12 +910,12 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
         </div>
 
         {/* Center Action Cluster */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 w-full lg:w-auto order-3 lg:order-2 overflow-x-auto no-scrollbar pt-1 lg:pt-0 border-t border-neutral-800/60 lg:border-t-0 shrink-0">
           <button
             type="button"
             onClick={handleRollRandom}
             title="Generate a random algorithmic problem not in the 154 list"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0"
           >
             <Shuffle className="w-3.5 h-3.5 text-emerald-400" />
             <span>Roll Random</span>
@@ -928,7 +935,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             type="button"
             onClick={() => runDebugSession({ startPlayback: true })}
             disabled={isDebugging}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-300 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-medium text-amber-300 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             {isDebugging ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
             <span>Visualise</span>
@@ -938,7 +945,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             type="button"
             onClick={() => runDebugSession({ startPlayback: false })}
             disabled={isDebugging}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             <Bug className="w-3.5 h-3.5 text-amber-400" />
             <span>Debug</span>
@@ -948,7 +955,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
             type="button"
             onClick={() => runJudgeOrConsole(false)}
             disabled={isRunning}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-neutral-700 bg-[#17171b] hover:bg-neutral-800 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current text-emerald-400" />}
             <span>Run</span>
@@ -959,7 +966,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
               type="button"
               onClick={() => runJudgeOrConsole(true)}
               disabled={isRunning}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Submit</span>
@@ -968,13 +975,13 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
         </div>
 
         {/* Right Profile & Telemetry Controls */}
-        <div className="hidden xl:flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 order-2 lg:order-3">
           {onOpenCommandPalette && (
             <button
               type="button"
               onClick={onOpenCommandPalette}
               title="Command Palette (Ctrl/Cmd + K)"
-              className="px-2 py-1 rounded border border-neutral-800 bg-[#0d0d10] hover:border-neutral-700 text-[11px] font-mono text-neutral-400 hover:text-white transition-colors"
+              className="hidden xl:inline-flex px-2 py-1 rounded border border-neutral-800 bg-[#0d0d10] hover:border-neutral-700 text-[11px] font-mono text-neutral-400 hover:text-white transition-colors"
             >
               ⌘K
             </button>
@@ -989,18 +996,68 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
         </div>
       </header>
 
+      {/* Mobile Studio Pane Switcher (< lg) */}
+      <div className="lg:hidden grid grid-cols-3 border-b border-neutral-800/80 bg-[#101014] shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobilePane('prompt');
+            setLeftTab('prompt');
+          }}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'prompt'
+              ? 'border-emerald-400 text-white bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Prompt
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('code')}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'code'
+              ? 'border-emerald-400 text-white bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Code &amp; Console
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobilePane('visualiser');
+            if (leftTab === 'prompt') setLeftTab('visualiser');
+          }}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'visualiser'
+              ? 'border-amber-400 text-amber-300 bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Visualise &amp; Trace
+        </button>
+      </div>
+
       {/* Main Split Body */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12">
         {/* Left Pane: Problem Prompt, Live Visualiser & Debugger Trace */}
-        <section className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-neutral-800/80 flex flex-col min-h-0 bg-[#0d0d10]">
+        <section
+          className={`${
+            mobilePane === 'code' ? 'hidden lg:flex' : 'flex'
+          } lg:col-span-5 border-b lg:border-b-0 lg:border-r border-neutral-800/80 flex-col min-h-0 bg-[#0d0d10]`}
+        >
           {/* Left Tab Strip */}
-          <div className="h-10 shrink-0 px-3 border-b border-neutral-800/80 bg-[#111114] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1" role="tablist" aria-label="Studio left panel views">
+          <div className="h-10 shrink-0 px-3 border-b border-neutral-800/80 bg-[#111114] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 min-w-0" role="tablist" aria-label="Studio left panel views">
               <button
                 type="button"
                 role="tab"
                 aria-selected={leftTab === 'prompt'}
-                onClick={() => setLeftTab('prompt')}
+                onClick={() => {
+                  setLeftTab('prompt');
+                  setMobilePane('prompt');
+                }}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
                   leftTab === 'prompt'
                     ? 'bg-neutral-800 text-white'
@@ -1013,7 +1070,10 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                 type="button"
                 role="tab"
                 aria-selected={leftTab === 'visualiser'}
-                onClick={() => setLeftTab('visualiser')}
+                onClick={() => {
+                  setLeftTab('visualiser');
+                  setMobilePane('visualiser');
+                }}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
                   leftTab === 'visualiser'
                     ? 'bg-neutral-800 text-white'
@@ -1032,7 +1092,10 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
                 type="button"
                 role="tab"
                 aria-selected={leftTab === 'trace'}
-                onClick={() => setLeftTab('trace')}
+                onClick={() => {
+                  setLeftTab('trace');
+                  setMobilePane('visualiser');
+                }}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
                   leftTab === 'trace'
                     ? 'bg-neutral-800 text-white'
@@ -1052,6 +1115,34 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5">
             {leftTab === 'prompt' && (
               <div className="space-y-5">
+                {/* Mobile Topic & Difficulty Generator Controls (< lg) */}
+                <div className="lg:hidden grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Mobile random topic filter"
+                    value={topicFilter}
+                    onChange={(e) => setTopicFilter(e.target.value as RandomTopicFilter)}
+                    className="w-full min-h-[38px] bg-[#121216] border border-neutral-800 rounded-md px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                  >
+                    {RANDOM_TOPICS.map((t) => (
+                      <option key={t} value={t}>
+                        {t === 'All' ? 'All Topics' : t}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Mobile random difficulty filter"
+                    value={difficultyFilter}
+                    onChange={(e) => setDifficultyFilter(e.target.value as RandomDifficultyFilter)}
+                    className="w-full min-h-[38px] bg-[#121216] border border-neutral-800 rounded-md px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                  >
+                    <option value="all">Any Level</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
+
                 {/* Quick Playground Templates (Hello World, Stdin I/O, Array Visualiser, Recursion Stack, Blank) */}
                 {(execMode === 'console' || problem.isCustom) && (
                   <div className="space-y-2">
@@ -1444,10 +1535,14 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
         </section>
 
         {/* Right Pane: All-6-Language Monaco Editor + Test/Console/Telemetry Drawer */}
-        <section className="lg:col-span-7 flex flex-col min-h-0 bg-[#0a0a0d]">
+        <section
+          className={`${
+            mobilePane === 'code' ? 'flex' : 'hidden lg:flex'
+          } lg:col-span-7 flex-col min-h-0 bg-[#0a0a0d]`}
+        >
           {/* Editor Toolbar */}
-          <div className="h-10 shrink-0 px-3 border-b border-neutral-800/80 bg-[#111114] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 overflow-x-auto">
+          <div className="min-h-[40px] py-1.5 lg:py-0 lg:h-10 shrink-0 px-3 border-b border-neutral-800/80 bg-[#111114] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
               {/* All 6 Languages Selector */}
               <div className="flex items-center gap-1" role="group" aria-label="Language switcher">
                 <Code2 className="w-3.5 h-3.5 text-emerald-400 mr-1 shrink-0" />
@@ -1569,7 +1664,7 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           </div>
 
           {/* Monaco Editor Canvas */}
-          <div className="flex-1 min-h-[240px] relative">
+          <div className="h-[44dvh] min-h-[250px] lg:h-auto lg:flex-1 lg:min-h-[240px] relative">
             <Editor
               height="100%"
               language={monacoLanguage}
@@ -1616,11 +1711,11 @@ export const RandomProblemStudioView: React.FC<RandomProblemStudioViewProps> = (
           {/* Bottom Console / Cases / Telemetry Drawer */}
           <div
             className={`shrink-0 border-t border-neutral-800 bg-[#0d0d11] flex flex-col ${
-              bottomCollapsed ? 'h-10' : 'h-[260px]'
+              bottomCollapsed ? 'h-10' : 'min-h-[240px] lg:h-[260px]'
             }`}
           >
             <div className="h-10 px-3 border-b border-neutral-800/80 bg-[#111114] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1" role="tablist" aria-label="Studio output tabs">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0" role="tablist" aria-label="Studio output tabs">
                 <button
                   type="button"
                   role="tab"

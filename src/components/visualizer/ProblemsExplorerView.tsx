@@ -12,6 +12,8 @@ import {
   BookOpen,
   User,
   Shuffle,
+  Menu,
+  X,
 } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
@@ -157,6 +159,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [internalTab, setInternalTab] = useState<ExplorerTab>('problems');
   const currentTab = activeTab ?? internalTab;
 
@@ -237,12 +240,218 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-neutral-100 flex">
-      {/* Left Sidebar matching Photo 5 */}
+    <div className="min-h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col lg:flex-row">
+      {/* Compact Mobile Top Header (< lg) */}
+      <header className="lg:hidden sticky top-0 z-30 h-13 px-4 bg-[#111113]/95 backdrop-blur-md border-b border-neutral-800/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            className="-ml-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800/70 transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="text-base font-bold tracking-tight text-white hover:text-emerald-400 transition-colors whitespace-nowrap truncate"
+          >
+            PolyglotMesh
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              title="Quick jump (Ctrl/Cmd + K)"
+              aria-label="Quick command search"
+              className="min-h-[36px] px-2.5 py-1 rounded-md border border-neutral-800 bg-[#0d0d10] text-xs font-mono text-neutral-300 hover:text-white transition-colors"
+            >
+              ⌘K
+            </button>
+          )}
+          <DailyStreakCounter streak={resolvedStreak} align="right" />
+          <CoinBalanceButton
+            coinState={resolvedCoins}
+            onClaimDaily={onClaimDailyLogin}
+            onOpenLeaderboard={() => setCurrentTab('leaderboard')}
+            onOpenProfile={() => setCurrentTab('profile')}
+            align="right"
+          />
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Navigation Drawer (< lg) */}
+      {mobileNavOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#111113] border-r border-neutral-800 flex flex-col justify-between">
+            <div>
+              <div className="h-14 px-4 flex items-center justify-between border-b border-neutral-800/80">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onGoHome();
+                  }}
+                  className="text-base font-bold tracking-tight text-white hover:text-emerald-400 transition-colors"
+                >
+                  PolyglotMesh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <nav className="p-3 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('problems');
+                    resetFilters();
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'problems'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <Grid2X2 className="w-4 h-4 text-neutral-200 shrink-0" />
+                  <span>Solve problems</span>
+                </button>
+
+                {onOpenRandomStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      onOpenRandomStudio();
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/50 transition-colors"
+                  >
+                    <Shuffle className="w-4 h-4 text-violet-400 shrink-0" />
+                    <span>Playground</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('oa');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'oa'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <Timer className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Mock OA</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('playbook');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'playbook'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>DSA Playbook</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('leaderboard');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'leaderboard'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Leaderboard</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('profile');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'profile'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <User className="w-4 h-4 text-neutral-200 shrink-0" />
+                  <span>Profile &amp; Badges</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onGoHome();
+                  }}
+                  className="w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800/50 text-sm font-medium transition-colors"
+                >
+                  <Layers className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <span>B.Tech Home</span>
+                </button>
+              </nav>
+            </div>
+
+            <div className="p-4 border-t border-neutral-800/80 space-y-3">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-white">Interactive IDE</div>
+                <p className="text-[11px] text-neutral-400 leading-relaxed">
+                  Write, judge, and step-debug solutions across Python, JS, TS, Java, C, and C++.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  const random = ALGORITHM_PROBLEMS[Math.floor(Math.random() * ALGORITHM_PROBLEMS.length)];
+                  onSelectProblem(random);
+                }}
+                className="w-full min-h-[44px] py-2 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors"
+              >
+                Try a problem
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Left Sidebar (Desktop lg+) */}
       <aside
-        className={`${
+        className={`hidden lg:flex ${
           sidebarOpen ? 'w-60' : 'w-14'
-        } shrink-0 bg-[#111113] border-r border-neutral-800/80 flex flex-col justify-between transition-all duration-200`}
+        } shrink-0 bg-[#111113] border-r border-neutral-800/80 flex-col justify-between transition-all duration-200`}
       >
         <div>
           <div className="h-14 px-4 flex items-center justify-between border-b border-neutral-800/60">
@@ -379,10 +588,10 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-6 sm:px-10 lg:px-14 py-8 max-w-[1160px]">
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
+      <main className="flex-1 min-w-0 w-full px-4 sm:px-8 lg:px-14 py-5 sm:py-8 max-w-[1160px]">
+        <div className="space-y-5 sm:space-y-6">
+          <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3 min-w-0">
               <div className="flex items-baseline gap-3">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                   {currentTab === 'oa'
@@ -405,7 +614,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Explorer sections"
-                className="inline-flex items-center rounded-lg border border-neutral-800 bg-[#111113] p-0.5 overflow-x-auto max-w-full"
+                className="inline-flex items-center rounded-lg border border-neutral-800 bg-[#111113] p-0.5 overflow-x-auto no-scrollbar max-w-full"
               >
                 <button
                   type="button"
@@ -474,7 +683,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="hidden lg:flex items-center gap-2">
                 <DailyStreakCounter streak={resolvedStreak} align="left" />
                 <CoinBalanceButton
                   coinState={resolvedCoins}
@@ -488,8 +697,8 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
 
             {currentTab === 'problems' ? (
               /* Search + Week + Difficulty Filter Controls */
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <div className="relative flex-1 min-w-[180px] sm:flex-none">
                   <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -497,7 +706,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search title or #..."
                     aria-label="Search problems"
-                    className="bg-[#111113] border border-neutral-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52"
+                    className="bg-[#111113] border border-neutral-800 rounded-lg pl-8 pr-3 py-2 sm:py-1.5 text-xs text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-full sm:w-52"
                   />
                 </div>
 
@@ -506,7 +715,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                     type="button"
                     onClick={onOpenCommandPalette}
                     title="Quick command jump (Ctrl/Cmd + K)"
-                    className="bg-[#111113] border border-neutral-800 hover:border-neutral-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    className="hidden lg:inline-flex bg-[#111113] border border-neutral-800 hover:border-neutral-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
                   >
                     ⌘K
                   </button>
@@ -516,7 +725,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   aria-label="Filter by Week"
                   value={selectedWeek}
                   onChange={(e) => setSelectedWeek(e.target.value)}
-                  className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                  className="flex-1 sm:flex-none bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-2 sm:py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   <option value="all">All Weeks</option>
                   {Array.from({ length: 12 }, (_, idx) => idx + 1).map(w => (
@@ -530,7 +739,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   aria-label="Filter by Difficulty"
                   value={selectedDifficulty}
                   onChange={(e) => setSelectedDifficulty(e.target.value as 'all' | 'easy' | 'medium' | 'hard')}
-                  className="bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                  className="flex-1 sm:flex-none bg-[#111113] border border-neutral-800 rounded-lg px-2.5 py-2 sm:py-1.5 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
                 >
                   <option value="all">All Levels</option>
                   <option value="easy">Easy</option>
@@ -542,7 +751,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectProblem(dailyProblem)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+                className="self-start lg:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Solve Today&apos;s Challenge</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -720,7 +929,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                 return (
                   <div
                     key={problem.id}
-                    className={`w-full px-4 py-3 rounded-lg flex items-center gap-3.5 transition-colors hover:bg-neutral-800/70 ${
+                    className={`w-full px-3 sm:px-4 py-2.5 min-h-[48px] rounded-lg flex items-center gap-2 sm:gap-3.5 transition-colors hover:bg-neutral-800/70 ${
                       idx % 2 === 1 ? 'bg-[#141416]' : 'bg-transparent'
                     }`}
                   >
@@ -734,23 +943,27 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                       }
                       aria-pressed={isSolved}
                       title={isSolved ? 'Solved (click to unmark)' : 'Mark as solved'}
-                      className={`w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
-                        isSolved
-                          ? 'border-emerald-400 bg-emerald-400 text-neutral-950'
-                          : 'border-emerald-400/70 hover:border-emerald-300 bg-transparent'
-                      }`}
+                      className="w-8 h-8 -ml-1.5 rounded-md shrink-0 flex items-center justify-center hover:bg-neutral-800/60 transition-colors"
                     >
-                      {isSolved && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                      <span
+                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors ${
+                          isSolved
+                            ? 'border-emerald-400 bg-emerald-400 text-neutral-950'
+                            : 'border-emerald-400/70 hover:border-emerald-300 bg-transparent'
+                        }`}
+                      >
+                        {isSolved && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onSelectProblem(problem)}
-                      className="flex-1 min-w-0 flex items-center justify-between gap-4 text-left py-0.5"
+                      className="flex-1 min-w-0 flex items-center justify-between gap-2 sm:gap-4 text-left py-1"
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
                         {problem.leetcodeNumber && (
-                          <span className="text-xs font-mono text-neutral-500 tabular-nums w-10 shrink-0">
+                          <span className="text-xs font-mono text-neutral-500 tabular-nums w-8 sm:w-10 shrink-0">
                             #{problem.leetcodeNumber}
                           </span>
                         )}
@@ -759,7 +972,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-4 shrink-0">
+                      <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                         {problem.week && (
                           <span className="hidden md:inline max-w-[180px] truncate text-[11px] font-mono text-neutral-500">
                             W{problem.week} · {problem.category || problem.topics[0]}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Menu, X } from 'lucide-react';
 import { VisualiserWorkspaceView } from './components/VisualiserWorkspaceView';
 import { ProblemsExplorerView, ExplorerTab } from './components/visualizer/ProblemsExplorerView';
 import { ProblemSolverView } from './components/visualizer/ProblemSolverView';
@@ -102,6 +103,7 @@ export default function App() {
   const [latestMockOAResult, setLatestMockOAResult] = useState<CompletedMockOARecord | null>(null);
   const [unlockedBadgeMap, setUnlockedBadgeMap] = useState<Record<string, string>>(readUnlockedBadges);
   const [badgeToast, setBadgeToast] = useState<BadgeDefinition | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const initialBadgeSyncDoneRef = useRef(false);
 
   const dailyProblem = useMemo(() => getDailyChallengeProblem(ALGORITHM_PROBLEMS), []);
@@ -619,18 +621,30 @@ export default function App() {
         onDismiss={() => setBadgeToast(null)}
         onOpenProfile={openProfileView}
       />
-      <header className="sticky top-0 z-40 w-full bg-[#0a0a0d]/90 backdrop-blur-md border-b border-neutral-800/80 px-4 sm:px-8 h-14 flex items-center">
-        <div className="max-w-[1200px] w-full mx-auto flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
-          >
-            PolyglotMesh
-          </a>
+      <header className="sticky top-0 z-40 w-full bg-[#0a0a0d]/95 backdrop-blur-md border-b border-neutral-800/80">
+        <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4 sm:gap-8">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="md:hidden -ml-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800/70 transition-colors"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                setMobileMenuOpen(false);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+            >
+              PolyglotMesh
+            </a>
+          </div>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-neutral-400">
             <button
@@ -675,24 +689,97 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
+                setMobileMenuOpen(false);
                 setPresetTopic('All');
                 setPresetDifficulty('all');
                 setExplorerTab('problems');
                 setAppMode('problems');
               }}
-              className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+              className="px-3.5 sm:px-4 py-2 min-h-[38px] rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
             >
               Solve problems
             </button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Navigation Drawer */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="md:hidden border-t border-neutral-800/80 bg-[#0c0c10] px-4 py-3 space-y-1"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                scrollToSection('two-sum-section');
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Visualiser</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setPresetTopic('All');
+                setPresetDifficulty('all');
+                setExplorerTab('problems');
+                setAppMode('problems');
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Problems Explorer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openRandomStudio('console');
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-emerald-300 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Playground &amp; Random Studio</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openMockOAView();
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Mock OA</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openLeaderboardView();
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Leaderboard</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openProfileView();
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Profile &amp; Badges</span>
+            </button>
+          </nav>
+        )}
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         <VisualiserWorkspaceView
           onTryRandomProblem={tryRandomProblem}
           onOpenRandomStudio={() => openRandomStudio('console')}
@@ -709,21 +796,21 @@ export default function App() {
         />
       </main>
 
-      <footer className="border-t border-neutral-900 px-6 py-6 text-xs text-neutral-500">
-        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="border-t border-neutral-900 px-4 sm:px-6 py-6 text-xs text-neutral-500">
+        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Playground &amp; Leaderboard</span>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
             <button
               type="button"
               onClick={openProfileView}
-              className="text-neutral-400 hover:text-white transition-colors"
+              className="min-h-[36px] text-neutral-400 hover:text-white transition-colors"
             >
               Profile &amp; Badges
             </button>
             <button
               type="button"
               onClick={openLeaderboardView}
-              className="text-neutral-400 hover:text-white transition-colors"
+              className="min-h-[36px] text-neutral-400 hover:text-white transition-colors"
             >
               Leaderboard
             </button>
@@ -733,7 +820,7 @@ export default function App() {
                 setExplorerTab('problems');
                 setAppMode('problems');
               }}
-              className="text-neutral-400 hover:text-white transition-colors"
+              className="min-h-[36px] text-neutral-400 hover:text-white transition-colors"
             >
               Browse All Problems
             </button>

@@ -58,20 +58,20 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
   };
 
   return (
-    <div className="space-y-20 pb-20 max-w-[1200px] mx-auto px-4 sm:px-6">
+    <div className="space-y-14 sm:space-y-20 pb-14 sm:pb-20 max-w-[1200px] mx-auto px-4 sm:px-6">
       {/* 1. B.Tech Engineering Hero Section */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center pt-10 sm:pt-14">
-        <div className="lg:col-span-5 space-y-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pt-7 sm:pt-14">
+        <div className="lg:col-span-5 space-y-5 sm:space-y-6">
           <div className="text-xs font-medium text-neutral-400">
             Built for B.Tech CS, IT &amp; Engineering Students
           </div>
 
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08] text-white text-balance">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.1] text-white text-balance">
             Master DSA, ace campus placements{' '}
             <span className="text-emerald-400">&amp; crack top interviews</span>
           </h1>
 
-          <ul className="space-y-2.5 text-[15px] text-neutral-300">
+          <ul className="space-y-2.5 text-sm sm:text-[15px] text-neutral-300">
             <li className="flex items-start gap-3">
               <span className="text-emerald-400 font-mono text-xs mt-1 select-none" aria-hidden="true">01.</span>
               <span>Write full <code className="font-mono text-neutral-200 text-xs">main()</code> programs or interview classes in 6 languages</span>
@@ -86,18 +86,18 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
             </li>
           </ul>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
             <button
               type="button"
               onClick={onExploreProblems}
-              className="px-5 py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-sm transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-semibold text-sm transition-colors whitespace-nowrap shrink-0 text-center"
             >
               Start B.Tech roadmap
             </button>
             <button
               type="button"
               onClick={onTryRandomProblem}
-              className="px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-neutral-200 border border-neutral-800 font-medium text-sm transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-neutral-200 border border-neutral-800 font-medium text-sm transition-colors whitespace-nowrap shrink-0 text-center"
             >
               Try a random problem
             </button>
@@ -105,7 +105,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
               <button
                 type="button"
                 onClick={onOpenRandomStudio}
-                className="px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-emerald-300 border border-emerald-500/40 font-medium text-sm transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#111115] hover:bg-neutral-900 text-emerald-300 border border-emerald-500/40 font-medium text-sm transition-colors whitespace-nowrap shrink-0 text-center"
               >
                 Open Playground
               </button>
@@ -114,18 +114,18 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
         </div>
 
         {/* Right Column: Clean Single-Elevation Obsidian IDE Preview */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 min-w-0">
           <div className="rounded-xl border border-neutral-800 bg-[#0d0d11] overflow-hidden shadow-2xl">
             {/* Top App Window Bar */}
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-neutral-800 bg-[#121217] text-[11px]">
-              <span className="font-semibold text-neutral-200 tracking-tight truncate">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-neutral-800 bg-[#121217] text-[11px]">
+              <span className="font-semibold text-neutral-200 tracking-tight truncate min-w-0">
                 Lowest Common Ancestor · Workspace Preview
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => openLca('visualiser')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-neutral-700/80 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded border border-neutral-700/80 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
                   <Eye className="w-3 h-3 text-amber-400" />
                   <span>Visualise</span>
@@ -133,7 +133,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
                 <button
                   type="button"
                   onClick={() => openLca('description')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-neutral-700/80 text-neutral-200 hover:bg-neutral-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded border border-neutral-700/80 text-neutral-200 hover:bg-neutral-800 transition-colors whitespace-nowrap"
                 >
                   <Play className="w-2.5 h-2.5 fill-current" />
                   <span>Run</span>
@@ -141,7 +141,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
                 <button
                   type="button"
                   onClick={() => openLca('description')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-400 text-neutral-950 font-semibold hover:bg-emerald-300 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded bg-emerald-400 text-neutral-950 font-semibold hover:bg-emerald-300 transition-colors whitespace-nowrap"
                 >
                   <Upload className="w-2.5 h-2.5" />
                   <span>Submit</span>

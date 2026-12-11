@@ -281,6 +281,9 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
 
   // Left & Bottom Panel Tabs
   const [leftTab, setLeftTab] = useState<'description' | 'notes' | 'submissions' | 'visualiser'>(initialTab);
+  const [mobilePane, setMobilePane] = useState<'problem' | 'code' | 'visualiser'>(() =>
+    initialTab === 'visualiser' ? 'visualiser' : 'problem'
+  );
   const [runtimeAvailability, setRuntimeAvailability] = useState<Partial<Record<SolverLanguage, boolean>>>({});
   const [bottomTab, setBottomTab] = useState<'cases' | 'result' | 'console'>('cases');
   const [consoleRunning, setConsoleRunning] = useState<boolean>(false);
@@ -489,6 +492,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   // Honor initialTab when opening a problem in Visualiser mode
   useEffect(() => {
     setLeftTab(initialTab);
+    setMobilePane(initialTab === 'visualiser' ? 'visualiser' : 'problem');
   }, [problem.id, initialTab]);
 
   // Clear per-problem telemetry & sync per-problem execution history when problem switches
@@ -586,6 +590,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
     ) => {
       if (!silent) {
         setLeftTab('visualiser');
+        setMobilePane('visualiser');
         setVisualiserMode('trace');
         setIsDebugging(true);
         setPerfOverlayOpen(true);
@@ -840,6 +845,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
     async (isSubmit: boolean) => {
       if (isRunning) return;
       setIsRunning(true);
+      setMobilePane('code');
       setPerfOverlayOpen(true);
       setConsoleCollapsed(false);
       setBottomTab('result');
@@ -1022,6 +1028,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
   const executeMainConsole = useCallback(async () => {
     if (consoleRunning || !code.trim()) return;
     setConsoleRunning(true);
+    setMobilePane('code');
     setConsoleCollapsed(false);
     setBottomTab('console');
     try {
@@ -1399,7 +1406,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
     judgeResult?.cases?.[activeResultCaseIdx] || judgeResult?.cases?.[0];
 
   return (
-    <div className="h-screen bg-[#0a0a0a] text-neutral-100 flex flex-col overflow-hidden">
+    <div className="min-h-dvh lg:h-dvh bg-[#0a0a0a] text-neutral-100 flex flex-col lg:overflow-hidden overflow-x-clip">
       <ConfettiBurst triggerKey={confettiTrigger} resetKey={problem.id} />
 
       {/* Quick Problem Switcher Drawer (LeetCode Problem List Sidebar) */}
@@ -1490,9 +1497,9 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
       )}
 
       {/* Clean Top Workspace Header */}
-      <header className="h-12 px-3 sm:px-4 border-b border-neutral-800/80 bg-[#0d0d11] flex items-center justify-between gap-3 shrink-0">
+      <header className="min-h-[48px] py-2 lg:py-0 lg:h-12 px-3 sm:px-4 border-b border-neutral-800/80 bg-[#0d0d11] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-3 shrink-0">
         {/* Left Zone: Brand + Problem Switcher + Search */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 order-1">
           <button
             type="button"
             onClick={onGoHome}
@@ -1563,14 +1570,14 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         </div>
 
         {/* Center Zone: Unified Debug / Run / Submit Action Bar + Solved */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-between lg:justify-start gap-2 w-full lg:w-auto order-3 lg:order-2 pt-1 lg:pt-0 border-t border-neutral-800/60 lg:border-t-0 shrink-0">
           <div className="inline-flex items-center rounded-md border border-neutral-800 bg-[#121217] p-0.5">
             <button
               type="button"
               onClick={() => handleVisualiseCode(false)}
               disabled={isDebugging}
               title="Step-debug & visualise execution"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 lg:py-1 rounded text-xs font-medium transition-colors whitespace-nowrap ${
                 leftTab === 'visualiser'
                   ? 'bg-amber-500/15 text-amber-300'
                   : 'text-neutral-300 hover:text-white hover:bg-neutral-800'
@@ -1581,7 +1588,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
               ) : (
                 <Eye className="w-3.5 h-3.5 text-amber-400" />
               )}
-              <span className="hidden md:inline">Visualise</span>
+              <span>Visualise</span>
             </button>
             <div className="w-px h-4 bg-neutral-800" />
             <button
@@ -1589,7 +1596,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
               onClick={() => executeJudge(false)}
               disabled={isRunning}
               title="Run testcases (Ctrl+Enter)"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium text-neutral-100 hover:bg-neutral-800 transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 lg:py-1 rounded text-xs font-medium text-neutral-100 hover:bg-neutral-800 transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               {isRunning && !judgeResult?.isSubmit ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
@@ -1604,7 +1611,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
               onClick={() => executeJudge(true)}
               disabled={isRunning}
               title="Submit solution (Ctrl+Shift+Enter)"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold text-emerald-400 hover:bg-emerald-500/15 transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 lg:py-1 rounded text-xs font-semibold text-emerald-400 hover:bg-emerald-500/15 transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               {isRunning && judgeResult?.isSubmit ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1630,14 +1637,12 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                 effectiveSolved ? 'text-emerald-400' : 'text-neutral-500'
               }`}
             />
-            <span className="hidden sm:inline">
-              {effectiveSolved ? 'Solved' : 'Mark solved'}
-            </span>
+            <span>{effectiveSolved ? 'Solved' : 'Solve'}</span>
           </button>
         </div>
 
         {/* Right Zone: Coins, Daily Streak & Focus Stopwatch Timer */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 order-2 lg:order-3">
           <CoinBalanceButton
             coinState={coinState ?? readStoredCoinState()}
             onClaimDaily={onClaimDailyLogin}
@@ -1736,22 +1741,73 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         </div>
       )}
 
+      {/* Mobile Workspace Pane Switcher (< lg) */}
+      <div className="lg:hidden grid grid-cols-3 border-b border-neutral-800/80 bg-[#101014] shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobilePane('problem');
+            if (leftTab === 'visualiser') setLeftTab('description');
+          }}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'problem'
+              ? 'border-emerald-400 text-white bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Problem
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('code')}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'code'
+              ? 'border-emerald-400 text-white bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Code &amp; Tests
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobilePane('visualiser');
+            setLeftTab('visualiser');
+            if (debugSteps.length === 0 || debugDirty) {
+              handleVisualiseCode(false);
+            }
+          }}
+          className={`min-h-[42px] px-2 text-xs font-semibold border-b-2 transition-colors ${
+            mobilePane === 'visualiser'
+              ? 'border-amber-400 text-amber-300 bg-neutral-900/60'
+              : 'border-transparent text-neutral-400 hover:text-neutral-200'
+          }`}
+        >
+          Visualiser
+        </button>
+      </div>
+
       {/* Main Split Workspace */}
       <div
         ref={workspaceRef}
-        className="flex-1 min-h-0 flex flex-col lg:flex-row p-2 gap-2 lg:gap-0 overflow-y-auto lg:overflow-hidden bg-[#0a0a0d]"
+        className="flex-1 min-h-0 flex flex-col lg:flex-row p-2 gap-2 lg:gap-0 lg:overflow-hidden bg-[#0a0a0d]"
       >
         {/* Left Pane: DESCRIPTION / NOTES / VISUALISER */}
         {!editorMaximized && (
           <section
             style={{ ['--left-pane-w' as any]: `${leftWidthPct}%` }}
-            className="w-full lg:w-[var(--left-pane-w)] shrink-0 rounded-lg border border-neutral-800 bg-[#0b0b0e] flex flex-col overflow-hidden min-h-[260px] lg:min-h-0"
+            className={`${
+              mobilePane === 'code' ? 'hidden lg:flex' : 'flex'
+            } w-full lg:w-[var(--left-pane-w)] shrink-0 rounded-lg border border-neutral-800 bg-[#0b0b0e] flex-col overflow-hidden lg:min-h-0`}
           >
-            <div className="flex items-center justify-between px-4 border-b border-neutral-800 bg-[#101014] overflow-x-auto">
+            <div className="flex items-center justify-between px-4 border-b border-neutral-800 bg-[#101014] overflow-x-auto no-scrollbar">
               <div className="flex items-center gap-5 text-[11px] font-semibold uppercase tracking-wider">
                 <button
                   type="button"
-                  onClick={() => setLeftTab('description')}
+                  onClick={() => {
+                    setLeftTab('description');
+                    setMobilePane('problem');
+                  }}
                   className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     leftTab === 'description'
                       ? 'border-white text-white'
@@ -1762,7 +1818,10 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLeftTab('notes')}
+                  onClick={() => {
+                    setLeftTab('notes');
+                    setMobilePane('problem');
+                  }}
                   className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     leftTab === 'notes'
                       ? 'border-white text-white'
@@ -1773,7 +1832,10 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLeftTab('submissions')}
+                  onClick={() => {
+                    setLeftTab('submissions');
+                    setMobilePane('problem');
+                  }}
                   className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                     leftTab === 'submissions'
                       ? 'border-white text-white'
@@ -1791,6 +1853,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
                   type="button"
                   onClick={() => {
                     setLeftTab('visualiser');
+                    setMobilePane('visualiser');
                     if (debugSteps.length === 0 || debugDirty) {
                       handleVisualiseCode(false);
                     }
@@ -2217,12 +2280,16 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
         {/* Right Pane: CODE EDITOR (Top) + TESTCASE / TEST RESULT (Bottom) */}
         <section
           ref={rightPaneRef}
-          className="flex-1 min-w-0 flex flex-col min-h-[540px] lg:min-h-0"
+          className={`${
+            mobilePane === 'code' || editorMaximized ? 'flex' : 'hidden lg:flex'
+          } flex-1 min-w-0 flex-col gap-2 lg:gap-0 lg:min-h-0`}
         >
           {/* Code Editor Panel */}
           <div
             className={`${
-              editorCollapsed ? 'shrink-0' : 'flex-1 min-h-[240px]'
+              editorCollapsed
+                ? 'shrink-0'
+                : 'h-[45dvh] min-h-[260px] lg:h-auto lg:flex-1 lg:min-h-[240px]'
             } rounded-lg border border-neutral-800/80 bg-[#0c0c0f] flex flex-col overflow-hidden relative`}
           >
             {/* Unified Single-Row Editor Header */}
@@ -2682,7 +2749,7 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
             aria-orientation="horizontal"
             aria-label="Resize code editor and testcase console"
             onMouseDown={startVerticalResize}
-            className="h-2 shrink-0 cursor-row-resize flex items-center justify-center group"
+            className="hidden lg:flex h-2 shrink-0 cursor-row-resize items-center justify-center group"
           >
             <div className="h-0.5 w-10 rounded-full bg-neutral-800 group-hover:bg-emerald-400 transition-colors" />
           </div>
@@ -2690,12 +2757,14 @@ export const ProblemSolverView: React.FC<ProblemSolverViewProps> = ({
           {/* Bottom Testcase / Test Result Panel */}
           <div
             style={{
-              height: consoleCollapsed ? '38px' : `${consoleHeightPx}px`
+              ['--console-h' as any]: consoleCollapsed ? '38px' : `${consoleHeightPx}px`
             }}
-            className="shrink-0 rounded-lg border border-neutral-800/80 bg-[#0b0b0e] flex flex-col overflow-hidden transition-[height] duration-75"
+            className={`shrink-0 rounded-lg border border-neutral-800/80 bg-[#0b0b0e] flex flex-col overflow-hidden transition-[height] duration-75 ${
+              consoleCollapsed ? 'h-[38px]' : 'min-h-[250px] lg:h-[var(--console-h)]'
+            }`}
           >
-            <div className="h-[38px] px-3.5 border-b border-neutral-800/80 bg-[#111116] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-4 text-xs font-medium">
+            <div className="h-[38px] px-3 sm:px-3.5 border-b border-neutral-800/80 bg-[#111116] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-3 sm:gap-4 text-xs font-medium overflow-x-auto no-scrollbar min-w-0">
                 <button
                   type="button"
                   onClick={() => {

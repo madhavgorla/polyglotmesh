@@ -226,7 +226,7 @@ export const UserProgressDashboard: React.FC<UserProgressDashboardProps> = ({
       className="rounded-xl border border-neutral-800 bg-[#0d0d10] overflow-hidden"
     >
       {/* Top Header Strip */}
-      <div className="px-5 py-3.5 border-b border-neutral-800/80 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-neutral-800/80 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-sm font-semibold tracking-tight text-white">Progress Summary</h2>
           <span className="text-xs font-mono text-neutral-400 tabular-nums">

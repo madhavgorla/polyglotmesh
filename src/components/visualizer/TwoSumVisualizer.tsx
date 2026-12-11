@@ -460,7 +460,7 @@ export const TwoSumVisualizer: React.FC<TwoSumVisualizerProps> = ({ onImplement 
           </div>
 
           {/* Inline Status Strip */}
-          <div className="flex items-center justify-between px-4 py-1.5 border-b border-neutral-800/60 bg-[#0b0b0f] text-[11px] font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 border-b border-neutral-800/60 bg-[#0b0b0f] text-[11px] font-mono">
             <div className="flex items-center gap-3 text-neutral-500">
               <span>Click line gutter for breakpoint</span>
               {breakpoints.length > 0 && (
@@ -487,7 +487,7 @@ export const TwoSumVisualizer: React.FC<TwoSumVisualizerProps> = ({ onImplement 
           </div>
 
           {/* Editable Monaco Editor */}
-          <div className="h-[340px] sm:h-[370px] w-full">
+          <div className="h-[280px] sm:h-[370px] w-full">
             <Editor
               height="100%"
               language={lang}
@@ -550,11 +550,12 @@ export const TwoSumVisualizer: React.FC<TwoSumVisualizerProps> = ({ onImplement 
               <Layers className="w-3.5 h-3.5 text-amber-400" />
               <span>Visualiser</span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               <span className="hidden sm:inline text-xs font-mono text-neutral-400 tabular-nums">
                 {steps[stepIndex] ? `Line ${steps[stepIndex].line}` : 'Debugger'}
               </span>
               <PlaybackBar
+                compact
                 currentIndex={Math.min(stepIndex, totalSteps - 1)}
                 totalSteps={totalSteps}
                 isPlaying={isPlaying}
