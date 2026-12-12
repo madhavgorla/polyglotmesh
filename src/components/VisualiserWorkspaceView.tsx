@@ -10,6 +10,7 @@ interface VisualiserWorkspaceViewProps {
   onTryRandomProblem: () => void;
   onOpenRandomStudio?: () => void;
   onExploreProblems: () => void;
+  onOpenCompanies?: () => void;
   onOpenLeaderboard: () => void;
   onSelectTrack: (track: BTechTrack) => void;
   onOpenProblem: (
@@ -38,6 +39,7 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
   onTryRandomProblem,
   onOpenRandomStudio,
   onExploreProblems,
+  onOpenCompanies,
   onSelectTrack,
   onOpenProblem
 }) => {
@@ -111,6 +113,19 @@ export const VisualiserWorkspaceView: React.FC<VisualiserWorkspaceViewProps> = (
               </button>
             )}
           </div>
+
+          {onOpenCompanies && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={onOpenCompanies}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-400 hover:text-emerald-300 transition-colors"
+              >
+                <span>Browse 469 Company-Wise LeetCode Sheets (Google, Amazon, Meta, TCS...)</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Clean Single-Elevation Obsidian IDE Preview */}

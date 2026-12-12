@@ -14,6 +14,7 @@ import {
   Shuffle,
   Menu,
   X,
+  Building2,
 } from 'lucide-react';
 import { ALGORITHM_PROBLEMS, ALL_TOPICS, AlgorithmProblem } from '../../data/visualizerProblems';
 import { getDailyChallengeProblem } from '../../data/problemInsights';
@@ -24,6 +25,7 @@ import { LeaderboardPanel } from './LeaderboardPanel';
 import { MockOAView } from './MockOAView';
 import { DSAPlaybookView } from './DSAPlaybookView';
 import { ProfileView } from './ProfileView';
+import { CompanyProblemsView } from './CompanyProblemsView';
 import { DailyStreakState, readStoredDailyStreak } from '../../utils/dailyStreak';
 import {
   CoinRewardsState,
@@ -44,12 +46,13 @@ import {
   readUnlockedBadges,
 } from '../../utils/badges';
 
-export type ExplorerTab = 'problems' | 'oa' | 'playbook' | 'leaderboard' | 'profile';
+export type ExplorerTab = 'problems' | 'companies' | 'oa' | 'playbook' | 'leaderboard' | 'profile';
 
 interface ProblemsExplorerViewProps {
   onSelectProblem: (problem: AlgorithmProblem) => void;
   onGoHome: () => void;
   solvedIds: string[];
+  companySolvedSlugs?: string[];
   solveTimestamps?: Record<string, string>;
   dailyStreak?: DailyStreakState;
   coinState?: CoinRewardsState;
@@ -59,10 +62,12 @@ interface ProblemsExplorerViewProps {
   activeTab?: ExplorerTab;
   initialTopicFilter?: string;
   initialDifficultyFilter?: 'all' | 'easy' | 'medium' | 'hard';
+  initialCompanyFilter?: string;
   onChangeTab?: (tab: ExplorerTab) => void;
   onUpdateUsername?: (username: string) => void;
   onClaimDailyLogin?: () => void;
   onToggleSolved?: (problemId: string) => void;
+  onToggleCompanySolved?: (slug: string, matchedProblemId?: string) => void;
   onResetProgress?: () => void;
   onOpenCommandPalette?: () => void;
   mockOAHistory?: CompletedMockOARecord[];
@@ -131,6 +136,7 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   onSelectProblem,
   onGoHome,
   solvedIds,
+  companySolvedSlugs = [],
   solveTimestamps = {},
   dailyStreak,
   coinState,
@@ -140,10 +146,12 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
   activeTab,
   initialTopicFilter,
   initialDifficultyFilter,
+  initialCompanyFilter,
   onChangeTab,
   onUpdateUsername,
   onClaimDailyLogin,
   onToggleSolved,
+  onToggleCompanySolved,
   onResetProgress,
   onOpenCommandPalette,
   mockOAHistory,
@@ -332,6 +340,22 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   <span>Solve problems</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab('companies');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full min-h-[44px] flex items-center gap-3 px-3 rounded-lg text-sm font-medium transition-colors ${
+                    currentTab === 'companies'
+                      ? 'bg-neutral-800/80 text-white'
+                      : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+                  }`}
+                >
+                  <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Company Wise</span>
+                </button>
+
                 {onOpenRandomStudio && (
                   <button
                     type="button"
@@ -491,6 +515,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
               {sidebarOpen && <span className="whitespace-nowrap">Solve problems</span>}
             </button>
 
+            <button
+              type="button"
+              onClick={() => setCurrentTab('companies')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                currentTab === 'companies'
+                  ? 'bg-neutral-800/80 text-white'
+                  : 'text-neutral-300 hover:text-white hover:bg-neutral-800/50'
+              }`}
+            >
+              <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              {sidebarOpen && <span className="whitespace-nowrap">Company Wise</span>}
+            </button>
+
             {onOpenRandomStudio && (
               <button
                 type="button"
@@ -594,7 +631,9 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             <div className="flex flex-wrap items-center gap-3 min-w-0">
               <div className="flex items-baseline gap-3">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  {currentTab === 'oa'
+                  {currentTab === 'companies'
+                    ? 'Company Wise'
+                    : currentTab === 'oa'
                     ? 'Mock OA'
                     : currentTab === 'playbook'
                     ? 'DSA Playbook'
@@ -628,6 +667,19 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
                   }`}
                 >
                   Problem Set
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={currentTab === 'companies'}
+                  onClick={() => setCurrentTab('companies')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    currentTab === 'companies'
+                      ? 'bg-neutral-800 text-white'
+                      : 'text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  Companies
                 </button>
                 <button
                   type="button"
@@ -759,7 +811,17 @@ export const ProblemsExplorerView: React.FC<ProblemsExplorerViewProps> = ({
             )}
           </div>
 
-          {currentTab === 'profile' ? (
+          {currentTab === 'companies' ? (
+            <CompanyProblemsView
+              solvedIds={solvedIds}
+              companySolvedSlugs={companySolvedSlugs}
+              initialCompany={initialCompanyFilter}
+              onToggleCompanySolved={(slug, matchedProblemId) =>
+                onToggleCompanySolved?.(slug, matchedProblemId)
+              }
+              onSelectProblem={onSelectProblem}
+            />
+          ) : currentTab === 'profile' ? (
             <ProfileView
               profile={resolvedProfile}
               badges={resolvedBadges}

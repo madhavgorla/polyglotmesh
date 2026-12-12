@@ -4240,6 +4240,67 @@ app.post('/api/leaderboard/sync', (req: Request, res: Response) => {
   return res.json(buildRankedLeaderboardResponse(rawId));
 });
 
+const COMPANY_CSV_CACHE = new Map<string, { csv: string; cachedAt: number }>();
+const ALLOWED_TIMEFRAME_FILES = new Set([
+  '1. Thirty Days.csv',
+  '2. Three Months.csv',
+  '3. Six Months.csv',
+  '4. More Than Six Months.csv',
+  '5. All.csv'
+]);
+
+app.get('/api/company-problems', async (req: Request, res: Response) => {
+  const company = typeof req.query.company === 'string' ? req.query.company.trim() : '';
+  const timeframe =
+    typeof req.query.timeframe === 'string' ? req.query.timeframe.trim() : '5. All.csv';
+  const forceRefresh = req.query.refresh === '1';
+
+  if (
+    !company ||
+    company.length > 80 ||
+    company.includes('/') ||
+    company.includes('\\') ||
+    company.includes('..') ||
+    !ALLOWED_TIMEFRAME_FILES.has(timeframe)
+  ) {
+    return res.status(400).json({ success: false, error: 'Invalid company or timeframe.' });
+  }
+
+  const key = `${company}::${timeframe}`;
+  const cached = COMPANY_CSV_CACHE.get(key);
+  const now = Date.now();
+  if (!forceRefresh && cached && now - cached.cachedAt < 15 * 60_000) {
+    return res.json({ success: true, company, timeframe, cached: true, csv: cached.csv });
+  }
+
+  try {
+    const url = `https://raw.githubusercontent.com/liquidslr/leetcode-company-wise-problems/main/${encodeURIComponent(
+      company
+    )}/${encodeURIComponent(timeframe)}`;
+    const upstream = await fetch(url, {
+      headers: { 'User-Agent': 'PolyglotMesh-CompanyProblems/1.0' }
+    });
+    if (upstream.status === 404) {
+      COMPANY_CSV_CACHE.set(key, { csv: '', cachedAt: now });
+      return res.json({ success: true, company, timeframe, cached: false, csv: '' });
+    }
+    if (!upstream.ok) {
+      return res.status(502).json({
+        success: false,
+        error: `GitHub upstream returned HTTP ${upstream.status}`
+      });
+    }
+    const csv = await upstream.text();
+    COMPANY_CSV_CACHE.set(key, { csv, cachedAt: now });
+    return res.json({ success: true, company, timeframe, cached: false, csv });
+  } catch (err: any) {
+    return res.status(502).json({
+      success: false,
+      error: err?.message || 'Failed to fetch company problems from GitHub'
+    });
+  }
+});
+
 // Health & Runtime Availability Endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
   const pyLabel = PYTHON_CMD ? 'Python 3' : 'Python 3.13 WASM';

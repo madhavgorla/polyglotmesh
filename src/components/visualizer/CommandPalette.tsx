@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Check, Sparkles, Shuffle, LayoutGrid, Terminal, CornerDownLeft, X } from 'lucide-react';
+import { Search, Check, Sparkles, Shuffle, LayoutGrid, Terminal, CornerDownLeft, X, Building2 } from 'lucide-react';
 import { AlgorithmProblem } from '../../data/visualizerProblems';
 
 interface CommandPaletteProps {
@@ -10,6 +10,7 @@ interface CommandPaletteProps {
   dailyProblem: AlgorithmProblem;
   onSelectProblem: (problem: AlgorithmProblem) => void;
   onOpenProblems: () => void;
+  onOpenCompanyProblems?: () => void;
   onGoHome: () => void;
   onOpenRandomUnsolved: () => void;
   onOpenRandomStudio?: () => void;
@@ -34,6 +35,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   dailyProblem,
   onSelectProblem,
   onOpenProblems,
+  onOpenCompanyProblems,
   onGoHome,
   onOpenRandomUnsolved,
   onOpenRandomStudio
@@ -94,6 +96,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
         }
       });
+
+      if (onOpenCompanyProblems) {
+        results.push({
+          kind: 'action',
+          id: 'action-companies',
+          label: 'Company-Wise Problems',
+          sublabel: 'Google, Amazon, Meta, Microsoft & 469 companies',
+          onExecute: () => {
+            onOpenCompanyProblems();
+            onClose();
+          }
+        });
+      }
 
       if (onOpenRandomStudio) {
         results.push({
@@ -161,6 +176,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     dailyProblem,
     onSelectProblem,
     onOpenProblems,
+    onOpenCompanyProblems,
     onGoHome,
     onOpenRandomUnsolved,
     onOpenRandomStudio,
@@ -268,6 +284,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           <Shuffle className="w-3.5 h-3.5" />
                         ) : item.id === 'action-explore' ? (
                           <LayoutGrid className="w-3.5 h-3.5" />
+                        ) : item.id === 'action-companies' ? (
+                          <Building2 className="w-3.5 h-3.5" />
                         ) : (
                           <Terminal className="w-3.5 h-3.5" />
                         )}

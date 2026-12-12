@@ -47,6 +47,11 @@ import {
 } from './utils/leaderboardClient';
 import { CoinToast } from './components/visualizer/CoinToast';
 import { BadgeToast } from './components/visualizer/BadgeToast';
+import {
+  normalizeProblemKey,
+  readStoredCompanySolvedSlugs,
+  saveStoredCompanySolvedSlugs,
+} from './data/companyProblems';
 
 type AppMode = 'home' | 'problems' | 'solve' | 'random-studio';
 
@@ -87,6 +92,9 @@ export default function App() {
   const [studioExecMode, setStudioExecMode] = useState<'judge' | 'console'>('console');
   const [solverInitialTab, setSolverInitialTab] = useState<'description' | 'visualiser'>('description');
   const [solvedIds, setSolvedIds] = useState<string[]>(readStoredSolvedIds);
+  const [companySolvedSlugs, setCompanySolvedSlugs] = useState<string[]>(
+    readStoredCompanySolvedSlugs
+  );
   const [solveTimestamps, setSolveTimestamps] = useState<Record<string, string>>(readStoredTimestamps);
   const [storedStreakDates, setStoredStreakDates] = useState<string[]>(
     () => readStoredDailyStreak().solvedDates
@@ -97,6 +105,7 @@ export default function App() {
   const [explorerTab, setExplorerTab] = useState<ExplorerTab>('problems');
   const [presetTopic, setPresetTopic] = useState<string>('All');
   const [presetDifficulty, setPresetDifficulty] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
+  const [presetCompany, setPresetCompany] = useState<string>('Google');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [activeMockOA, setActiveMockOA] = useState<ActiveMockOASession | null>(null);
   const [mockOAHistory, setMockOAHistory] = useState<CompletedMockOARecord[]>(loadMockOAHistory);
@@ -234,8 +243,14 @@ export default function App() {
     }
   }, [solveTimestamps]);
 
+  useEffect(() => {
+    saveStoredCompanySolvedSlugs(companySolvedSlugs);
+  }, [companySolvedSlugs]);
+
   const awardCoinsForProblem = (id: string) => {
-    const targetProblem = ALGORITHM_PROBLEMS.find((p) => p.id === id);
+    const targetProblem =
+      ALGORITHM_PROBLEMS.find((p) => p.id === id) ||
+      (selectedProblem.id === id ? selectedProblem : undefined);
     if (!targetProblem) return;
     const { nextState, awarded } = awardProblemSolveCoins(
       coinState,
@@ -259,19 +274,26 @@ export default function App() {
   };
 
   const handleMarkSolved = (id: string) => {
+    const normSlug = normalizeProblemKey(id);
     setSolvedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setCompanySolvedSlugs((prev) => (prev.includes(normSlug) ? prev : [...prev, normSlug]));
     setSolveTimestamps((prev) => (prev[id] ? prev : { ...prev, [id]: new Date().toISOString() }));
     awardCoinsForProblem(id);
   };
 
   const handleToggleSolved = (id: string) => {
     const wasSolved = solvedIds.includes(id);
+    const normSlug = normalizeProblemKey(id);
     setSolvedIds((prev) => {
       const exists = prev.includes(id);
       if (exists) {
         return prev.filter((item) => item !== id);
       }
       return [...prev, id];
+    });
+    setCompanySolvedSlugs((prev) => {
+      if (wasSolved) return prev.filter((s) => s !== normSlug);
+      return prev.includes(normSlug) ? prev : [...prev, normSlug];
     });
     if (wasSolved || solveTimestamps[id]) {
       const next = { ...solveTimestamps };
@@ -284,8 +306,20 @@ export default function App() {
     }
   };
 
+  const handleToggleCompanySolved = (slug: string, matchedProblemId?: string) => {
+    if (matchedProblemId) {
+      handleToggleSolved(matchedProblemId);
+      return;
+    }
+    const wasSolved = companySolvedSlugs.includes(slug);
+    setCompanySolvedSlugs((prev) =>
+      wasSolved ? prev.filter((s) => s !== slug) : [...prev, slug]
+    );
+  };
+
   const handleResetProgress = () => {
     setSolvedIds([]);
+    setCompanySolvedSlugs([]);
     setSolveTimestamps({});
     setStoredStreakDates([]);
   };
@@ -333,6 +367,13 @@ export default function App() {
     setStoredStreakDates((prev) => (prev.includes(todayKey) ? prev : [...prev, todayKey]));
   };
 
+  const openCompaniesView = (company?: string) => {
+    if (company) setPresetCompany(company);
+    setExplorerTab('companies');
+    setAppMode('problems');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
   const renderCommandPalette = () => (
     <CommandPalette
       isOpen={commandPaletteOpen}
@@ -342,9 +383,11 @@ export default function App() {
       dailyProblem={dailyProblem}
       onSelectProblem={(p) => openProblemInSolver(p, solverLang)}
       onOpenProblems={() => {
+        setExplorerTab('problems');
         setAppMode('problems');
         window.scrollTo({ top: 0, behavior: 'instant' });
       }}
+      onOpenCompanyProblems={() => openCompaniesView()}
       onGoHome={() => {
         setAppMode('home');
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -497,6 +540,7 @@ export default function App() {
         />
         <ProblemsExplorerView
           solvedIds={solvedIds}
+          companySolvedSlugs={companySolvedSlugs}
           solveTimestamps={solveTimestamps}
           dailyStreak={dailyStreak}
           coinState={coinState}
@@ -506,10 +550,12 @@ export default function App() {
           activeTab={explorerTab}
           initialTopicFilter={presetTopic}
           initialDifficultyFilter={presetDifficulty}
+          initialCompanyFilter={presetCompany}
           onChangeTab={setExplorerTab}
           onUpdateUsername={handleUpdateUsername}
           onClaimDailyLogin={handleClaimDailyLogin}
           onToggleSolved={handleToggleSolved}
+          onToggleCompanySolved={handleToggleCompanySolved}
           onResetProgress={handleResetProgress}
           onSelectProblem={(problem) => openProblemInSolver(problem, solverLang)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
@@ -587,7 +633,9 @@ export default function App() {
           isSolved={solvedIds.includes(selectedProblem.id)}
           onSelectProblem={(p) => openProblemInSolver(p, solverLang, 'description')}
           onBackToProblems={() => {
-            setExplorerTab(activeMockOA ? 'oa' : 'problems');
+            setExplorerTab(
+              activeMockOA ? 'oa' : explorerTab === 'companies' ? 'companies' : 'problems'
+            );
             setAppMode('problems');
           }}
           onGoHome={() => {
@@ -668,6 +716,13 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => openCompaniesView()}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Companies
+            </button>
+            <button
+              type="button"
               onClick={() => openRandomStudio('console')}
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
@@ -679,13 +734,6 @@ export default function App() {
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               Mock OA
-            </button>
-            <button
-              type="button"
-              onClick={openLeaderboardView}
-              className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              Leaderboard
             </button>
           </nav>
 
@@ -734,6 +782,16 @@ export default function App() {
               className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
             >
               <span>Problems Explorer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openCompaniesView();
+              }}
+              className="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-medium text-neutral-200 hover:bg-neutral-800/70 transition-colors flex items-center justify-between"
+            >
+              <span>Company-Wise Problems</span>
             </button>
             <button
               type="button"
@@ -790,6 +848,7 @@ export default function App() {
             setAppMode('problems');
             window.scrollTo({ top: 0, behavior: 'instant' });
           }}
+          onOpenCompanies={() => openCompaniesView()}
           onOpenLeaderboard={openLeaderboardView}
           onSelectTrack={handleSelectBTechTrack}
           onOpenProblem={(prob, lang, tab) => openProblemInSolver(prob, lang || 'python', tab || 'description')}
@@ -800,6 +859,13 @@ export default function App() {
         <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <span>PolyglotMesh · Built for B.Tech Engineers · 6-Language IDE, Playground &amp; Leaderboard</span>
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+            <button
+              type="button"
+              onClick={() => openCompaniesView()}
+              className="min-h-[36px] text-neutral-400 hover:text-white transition-colors"
+            >
+              Company Wise
+            </button>
             <button
               type="button"
               onClick={openProfileView}
